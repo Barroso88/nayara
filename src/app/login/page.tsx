@@ -32,7 +32,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
             {input("name", "Como te chamas?", "text", { autoComplete: "name" })}
             {input("email", "Email", "email", { autoComplete: "email" })}
             {input("password", "Palavra-passe (mínimo 10 caracteres)", "password", { autoComplete: "new-password", minLength: 10 })}
-            {input("photo", "Fotografia de perfil (opcional, até 2 MB)", "file", { required: false, accept: "image/png,image/jpeg,image/webp" })}
+            {input("photo", "Fotografia de perfil (opcional, até 10 MB)", "file", { required: false, accept: "image/png,image/jpeg,image/webp" })}
             <label className="flex gap-2 text-sm"><input type="checkbox" name="demo" defaultChecked className="mt-1 accent-[var(--sage-deep)]" />Começar com dados de demonstração fictícios, que podes remover depois.</label>
           </ActionForm>
         ) : (

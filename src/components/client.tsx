@@ -67,6 +67,29 @@ export function ActionButton({ action, confirm, confirmLabel = "Eliminar", class
   );
 }
 
+/** Phone photos are several MB and the avatar loads on every page, so it is scaled down before upload. */
+async function shrinkPhoto(e: React.FormEvent<HTMLFormElement>) {
+  const input = e.target as HTMLInputElement;
+  const file = input.name === "photo" && input.files?.[0];
+  if (!file) return;
+  try {
+    const image = await createImageBitmap(file); // applies the camera's rotation
+    const scale = Math.min(1, 1024 / Math.max(image.width, image.height));
+    const canvas = Object.assign(document.createElement("canvas"), { width: Math.round(image.width * scale), height: Math.round(image.height * scale) });
+    const context = canvas.getContext("2d")!;
+    context.fillStyle = "#fff"; // JPEG has no transparency
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/jpeg", 0.88));
+    if (!blob || blob.size >= file.size) return;
+    const list = new DataTransfer();
+    list.items.add(new File([blob], "foto.jpg", { type: blob.type }));
+    input.files = list.files;
+  } catch {
+    // Not an image the browser can read: send it as chosen and let the server explain.
+  }
+}
+
 export function ActionForm({ action, children, submit = "Guardar", className = "", danger }: {
   action: (prev: Result | null, form: FormData) => Promise<Result>; children: React.ReactNode; submit?: string; className?: string; danger?: boolean;
 }) {
@@ -86,7 +109,7 @@ export function ActionForm({ action, children, submit = "Guardar", className = "
       }
   }, [state]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <form ref={form} action={(data) => { values.current = data; run(data); }} className={className}>
+    <form ref={form} onChange={shrinkPhoto} action={(data) => { values.current = data; run(data); }} className={className}>
       {children}
       {state && !state.ok && <p role="alert" className="col-span-full text-sm text-danger">{state.message}</p>}
       <div className="col-span-full flex justify-end">

@@ -43,7 +43,7 @@ export default async function SettingsPage() {
             {input("name", "Nome", "text", user.name)}
             {input("birthDate", "Data de nascimento", "date", profile.birthDate ?? "")}
             {input("phone", "Telefone", "tel", profile.phone ?? "")}
-            {input("photo", "Fotografia (até 2 MB)", "file", undefined, { accept: "image/png,image/jpeg,image/webp" })}
+            {input("photo", "Fotografia (até 10 MB)", "file", undefined, { accept: "image/png,image/jpeg,image/webp" })}
             {profile.photo && <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="removePhoto" className="size-4 accent-[var(--sage-deep)]" />Remover a fotografia atual</label>}
           </ActionForm>
         </Card>

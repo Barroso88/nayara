@@ -62,7 +62,7 @@ async function readPhoto(form: FormData) {
   if (!(file instanceof File) || !file.size) return null;
   const data = Buffer.from(await file.arrayBuffer());
   const mime = sniff(data);
-  if (!mime?.startsWith("image/") || data.length > 2 * 1024 * 1024) throw new UserError("A fotografia tem de ser PNG, JPEG ou WebP até 2 MB.");
+  if (!mime?.startsWith("image/") || data.length > 10 * 1024 * 1024) throw new UserError("A fotografia tem de ser PNG, JPEG ou WebP até 10 MB.");
   return { photo: data, photoType: mime };
 }
 
