@@ -1,0 +1,24 @@
+import "server-only";
+import { cache } from "react";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { eq } from "drizzle-orm";
+import { getDb } from "@/db";
+import { profiles } from "@/db/schema";
+import { sessionUser } from "./auth";
+
+export const SESSION_COOKIE = "sessao_privada";
+
+export const currentUser = cache(async () => {
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  return token ? sessionUser(await getDb(), token) : null;
+});
+
+/** The single authorization gate used by every page, action and route. */
+export const requireUser = cache(async () => {
+  const user = await currentUser();
+  if (!user) redirect("/login");
+  const db = await getDb();
+  const [profile] = await db.select().from(profiles).where(eq(profiles.userId, user.id));
+  return { db, user, profile: profile!, settings: profile!.settings };
+});

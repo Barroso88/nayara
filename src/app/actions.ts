@@ -1,0 +1,374 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { cookies, headers } from "next/headers";
+import { redirect } from "next/navigation";
+import { eq } from "drizzle-orm";
+import { z } from "zod";
+import { getDb } from "@/db";
+import * as s from "@/db/schema";
+import { conflicts, occKey, occurrences } from "@/lib/agenda";
+import * as auth from "@/lib/auth";
+import { importData } from "@/lib/backup";
+import { loadDemo, removeDemo } from "@/lib/demo";
+import { cycleData, deleteAllCycleData, deleteEntry, saveDay, savePeriod } from "@/lib/cycle";
+import { addDays, fmtDate, today } from "@/lib/format";
+import { deleteRecord, getRecord, listRecords, logDose, saveRecord, setHabitValue, sniff, TABLES, UserError, type ResourceKey } from "@/lib/records";
+import { REMINDER_TYPES, setReminderState } from "@/lib/reminders";
+import { optionLabel, RESOURCES } from "@/lib/resources";
+import { requireUser, SESSION_COOKIE } from "@/lib/session";
+
+export type Result = { ok: boolean; message: string; to?: string };
+
+async function run(fn: () => Promise<Partial<Result> | void>): Promise<Result> {
+  try {
+    const out = await fn();
+    revalidatePath("/", "layout");
+    return { ok: true, message: "Guardado", ...out };
+  } catch (e) {
+    if (e instanceof UserError) return { ok: false, message: e.message };
+    if ((e as { digest?: string }).digest?.startsWith("NEXT_")) throw e;
+    console.error("Ação falhou:", e instanceof Error ? e.message : e);
+    return { ok: false, message: "Não foi possível concluir. Tenta novamente." };
+  }
+}
+
+const str = (f: FormData, k: string) => String(f.get(k) ?? "");
+const resourceKey = (k: string): ResourceKey => {
+  if (!Object.hasOwn(TABLES, k)) throw new UserError("Tipo de registo desconhecido.");
+  return k as ResourceKey;
+};
+
+async function startSession(userId: string) {
+  const db = await getDb();
+  const h = await headers();
+  const { token, expiresAt } = await auth.createSession(db, userId, h.get("user-agent"));
+  // ALLOW_HTTP is for a home network without a proxy: browsers drop a Secure cookie over plain HTTP.
+  const secure = h.get("x-forwarded-proto") === "https" ||
+    (process.env.NODE_ENV === "production" && process.env.ALLOW_HTTP !== "true" && !/^(localhost|127\.)/.test(h.get("host") ?? ""));
+  (await cookies()).set(SESSION_COOKIE, token, { httpOnly: true, sameSite: "lax", secure, path: "/", expires: expiresAt });
+}
+
+export async function loginAction(_: Result | null, form: FormData): Promise<Result> {
+  return run(async () => {
+    const user = await auth.login(await getDb(), str(form, "email"), str(form, "password"));
+    await startSession(user.id);
+    return { message: "Olá novamente", to: "/dashboard" };
+  });
+}
+
+async function readPhoto(form: FormData) {
+  const file = form.get("photo");
+  if (!(file instanceof File) || !file.size) return null;
+  const data = Buffer.from(await file.arrayBuffer());
+  const mime = sniff(data);
+  if (!mime?.startsWith("image/") || data.length > 2 * 1024 * 1024) throw new UserError("A fotografia tem de ser PNG, JPEG ou WebP até 2 MB.");
+  return { photo: data, photoType: mime };
+}
+
+export async function registerAction(_: Result | null, form: FormData): Promise<Result> {
+  return run(async () => {
+    const db = await getDb();
+    await auth.rateLimit(db, "register", 10, 15);
+    const photo = await readPhoto(form); // checked first, so a bad file creates no account
+    const user = await auth.register(db, { name: str(form, "name"), email: str(form, "email"), password: str(form, "password") });
+    if (photo) await db.update(s.profiles).set(photo).where(eq(s.profiles.userId, user.id));
+    if (form.get("demo") === "on") await loadDemo(db, user.id);
+    await startSession(user.id);
+    return { message: "Conta criada", to: "/dashboard" };
+  });
+}
+
+export async function logoutAction() {
+  const { db, user } = await requireUser();
+  await auth.endSession(db, user.id, user.sessionId);
+  (await cookies()).delete(SESSION_COOKIE);
+  redirect("/login");
+}
+
+export async function saveAction(key: string, id: string | null, link: { type: string; id: string } | null, _: Result | null, form: FormData): Promise<Result> {
+  return run(async () => {
+    const { db, user, settings } = await requireUser();
+    const k = resourceKey(key);
+    if (k === "gravidez" && !settings.cyclePregnancy) throw new UserError("Ativa primeiro o registo de gravidez em Ciclo & Saúde Feminina.");
+    const file = form.get("file");
+    const upload = file instanceof File && file.size > 0 ? { name: file.name, data: Buffer.from(await file.arrayBuffer()) } : undefined;
+    const input = Object.fromEntries([...form.entries()].filter(([, v]) => typeof v === "string"));
+    if (upload && !String(input.title ?? "").trim()) input.title = upload.name.replace(/\.\w+$/, "");
+    // The document form has an "Associado a" list; an empty choice removes the association.
+    const chosen = form.get("associado");
+    const [type, linkedId] = typeof chosen === "string" ? chosen.split(":") : [];
+    const target = typeof chosen !== "string" ? link ?? undefined : type && linkedId ? { type, id: linkedId } : null;
+    const saved = await saveRecord(db, user.id, k, input, { id: id ?? undefined, settings, upload, link: target });
+    await auth.audit(db, user.id, id ? "registo alterado" : "registo criado", k);
+
+    let message = id ? "Alterações guardadas" : "Registo criado";
+    // Warn about overlapping times without blocking the save.
+    const date = String(input.date ?? "");
+    if ((k === "eventos" || k === "consultas" || k === "exames") && date && input.startTime) {
+      const day = await occurrences(db, user.id, date, date);
+      const mine = day.find((o) => o.source === k && o.id === saved);
+      if (mine && conflicts(day).has(occKey(mine))) message += " — atenção: há um conflito de horário";
+    }
+    const to = link ? `/${link.type}/${link.id}`
+      : k === "habitos" || k === "diario" ? "/bem-estar"
+        : k === "medidas" ? `/medicoes?ind=${input.kind}` : `/${k}/${saved}`;
+    return { message, to };
+  });
+}
+
+export async function deleteAction(key: string, id: string, to: string | null): Promise<Result> {
+  return run(async () => {
+    const { db, user } = await requireUser();
+    await deleteRecord(db, user.id, resourceKey(key), id);
+    await auth.audit(db, user.id, "registo eliminado", key);
+    return { message: "Eliminado", to: to ?? undefined };
+  });
+}
+
+/** One-tap changes from lists. Only these columns can be set this way. */
+export async function quickAction(change: "tarefa" | "item" | "nota", id: string, value: boolean): Promise<Result> {
+  return run(async () => {
+    const { db, user, settings } = await requireUser();
+    const key = ({ tarefa: "tarefas", item: "listas", nota: "notas" } as const)[change];
+    const current = await getRecord(db, user.id, key, id);
+    if (!current) throw new UserError("Registo não encontrado.");
+    const input: Record<string, unknown> = {};
+    for (const f of RESOURCES[key]!.fields) {
+      const v = (current as Record<string, unknown>)[f.name];
+      input[f.name] = f.type === "checkbox" ? (v ? "on" : undefined) : v === null ? "" : String(v);
+    }
+    if (change === "tarefa") input.status = value ? "concluída" : "por fazer";
+    if (change === "item") input.done = value ? "on" : undefined;
+    if (change === "nota") input.pinned = value ? "on" : undefined;
+    await saveRecord(db, user.id, key, input, { id, settings });
+    return { message: change === "nota" ? "Atualizado" : value ? "Feito" : "Reaberto" };
+  });
+}
+
+export async function doseAction(medicationId: string, date: string, time: string, status: "tomada" | "falhada" | null): Promise<Result> {
+  return run(async () => {
+    const { db, user } = await requireUser();
+    if (status !== null && status !== "tomada" && status !== "falhada") throw new UserError("Estado inválido.");
+    await logDose(db, user.id, medicationId, date, time, status);
+    return { message: status === "tomada" ? "Toma registada" : status ? "Registada como não efetuada" : "Registo anulado" };
+  });
+}
+
+export async function habitAction(habitId: string, delta: number): Promise<Result> {
+  return run(async () => {
+    const { db, user } = await requireUser();
+    await setHabitValue(db, user.id, habitId, today(), delta);
+    return { message: "Atualizado" };
+  });
+}
+
+export async function reminderAction(key: string, how: "done" | "day" | "week"): Promise<Result> {
+  return run(async () => {
+    const { db, user } = await requireUser();
+    await setReminderState(db, user.id, key, how === "done" ? { done: true } : { snoozedUntil: addDays(today(), how === "day" ? 1 : 7) });
+    return { message: how === "done" ? "Concluído" : "Adiado" };
+  });
+}
+
+const text = z.string().trim().max(300).transform((v) => v || null);
+const profileSchema = z.object({
+  birthDate: z.union([z.literal(""), z.iso.date()]).transform((v) => v || null),
+  phone: text, bloodType: text, emergencyName: text, emergencyPhone: text,
+  familyDoctor: text, healthCenter: text, insurer: text, insuranceNumber: text,
+  notes: z.string().trim().max(5000).transform((v) => v || null),
+}).partial();
+
+export async function profileAction(_: Result | null, form: FormData): Promise<Result> {
+  return run(async () => {
+    const { db, user } = await requireUser();
+    const parsed = profileSchema.safeParse(Object.fromEntries([...form.entries()].filter(([, v]) => typeof v === "string")));
+    if (!parsed.success) throw new UserError("Há um campo inválido.");
+    const patch: Partial<typeof s.profiles.$inferInsert> = { ...parsed.data, updatedAt: new Date() };
+    if (form.get("removePhoto") === "on") Object.assign(patch, { photo: null, photoType: null });
+    Object.assign(patch, await readPhoto(form)); // a newly chosen file wins
+    const name = str(form, "name").trim().slice(0, 80);
+    if (name) await db.update(s.users).set({ name }).where(eq(s.users.id, user.id));
+    await db.update(s.profiles).set(patch).where(eq(s.profiles.userId, user.id));
+    await auth.audit(db, user.id, "perfil alterado");
+    return { message: "Perfil guardado", to: name ? "/definicoes" : "/saude?sep=perfil" };
+  });
+}
+
+const settingsSchema = z.object({
+  theme: z.enum(["claro", "rosa", "verde", "bege", "amarelo", "escuro", "sistema"]),
+  dateFormat: z.enum(["longo", "curto", "iso"]),
+  weightUnit: z.enum(["kg", "lb"]),
+  temperatureUnit: z.enum(["C", "F"]),
+  glucoseUnit: z.enum(["mg/dL", "mmol/L"]),
+  leadDays: z.coerce.number().int().min(0).max(90),
+  auditMonths: z.coerce.number().int().min(1).max(120),
+});
+
+async function patchSettings(patch: s.Settings) {
+  const { db, user, settings } = await requireUser();
+  await db.update(s.profiles).set({ settings: { ...settings, ...patch } }).where(eq(s.profiles.userId, user.id));
+}
+
+const rememberTheme = async (theme: string) =>
+  (await cookies()).set("tema", theme, { sameSite: "lax", path: "/", maxAge: 31536000 });
+
+/** Saved as soon as a theme is picked, without waiting for the preferences form. */
+export async function themeAction(value: string): Promise<Result> {
+  return run(async () => {
+    const theme = settingsSchema.shape.theme.parse(value);
+    await patchSettings({ theme });
+    await rememberTheme(theme);
+    return { message: "Tema alterado" };
+  });
+}
+
+export async function settingsAction(_: Result | null, form: FormData): Promise<Result> {
+  return run(async () => {
+    const parsed = settingsSchema.safeParse(Object.fromEntries(form));
+    if (!parsed.success) throw new UserError("Há uma preferência inválida.");
+    // Checked boxes are the categories that stay on.
+    const mutedReminders = Object.keys(REMINDER_TYPES).filter((t) => form.get(`notify-${t}`) !== "on");
+    await patchSettings({ ...parsed.data, mutedReminders });
+    await rememberTheme(parsed.data.theme);
+    return { message: "Preferências guardadas" };
+  });
+}
+
+export async function widgetsAction(widgetOrder: string[], hiddenWidgets: string[]): Promise<Result> {
+  return run(async () => {
+    const list = z.array(z.string().max(20)).max(20);
+    await patchSettings({ widgetOrder: list.parse(widgetOrder), hiddenWidgets: list.parse(hiddenWidgets) });
+    return { message: "Painel atualizado" };
+  });
+}
+
+export async function credentialsAction(_: Result | null, form: FormData): Promise<Result> {
+  return run(async () => {
+    const { db, user } = await requireUser();
+    await auth.changeCredentials(db, user.id, user.sessionId, { current: str(form, "current"), email: str(form, "email"), next: str(form, "next") });
+    return { message: "Credenciais atualizadas" };
+  });
+}
+
+export async function revokeSessionAction(sessionId: string): Promise<Result> {
+  return run(async () => {
+    const { db, user } = await requireUser();
+    await auth.endSession(db, user.id, sessionId);
+    await auth.audit(db, user.id, "sessão terminada");
+    return { message: "Sessão terminada" };
+  });
+}
+
+export async function demoAction(load: boolean): Promise<Result> {
+  return run(async () => {
+    const { db, user } = await requireUser();
+    await (load ? loadDemo : removeDemo)(db, user.id);
+    return { message: load ? "Dados de demonstração carregados" : "Dados de demonstração removidos" };
+  });
+}
+
+export async function restoreAction(_: Result | null, form: FormData): Promise<Result> {
+  return run(async () => {
+    const { db, user } = await requireUser();
+    const file = form.get("backup");
+    if (!(file instanceof File) || !file.size) throw new UserError("Escolhe o ficheiro da cópia de segurança.");
+    let parsed: unknown;
+    try { parsed = JSON.parse(await file.text()); } catch { throw new UserError("O ficheiro não é um JSON válido."); }
+    await importData(db, user.id, parsed); // transactional: a bad file changes nothing
+    await auth.audit(db, user.id, "cópia de segurança restaurada");
+    return { message: "Dados restaurados" };
+  });
+}
+
+export async function deleteAccountAction(_: Result | null, form: FormData): Promise<Result> {
+  return run(async () => {
+    const { db, user } = await requireUser();
+    await auth.deleteAccount(db, user.id, str(form, "password"));
+    (await cookies()).delete(SESSION_COOKIE);
+    return { message: "Conta eliminada", to: "/login" };
+  });
+}
+
+export type Hit = { group: string; title: string; detail: string; href: string };
+
+export async function searchAction(query: string): Promise<Hit[]> {
+  const { db, user, settings } = await requireUser();
+  const norm = (v: string) => v.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+  const q = norm(String(query).trim().slice(0, 100));
+  if (q.length < 2) return [];
+  const groups = await Promise.all(Object.values(RESOURCES).map(async (r) => {
+    const rows = await listRecords(db, user.id, r.key as ResourceKey);
+    const label = (row: Record<string, any>, name: string) => optionLabel(r.fields.find((f) => f.name === name), row[name]);
+    return rows.filter((row) => norm(r.fields.map((f) => label(row, f.name)).join(" ")).includes(q)).slice(0, 5).map((row) => ({
+      group: r.plural,
+      title: r.title === "date" ? fmtDate(row[r.title], settings.dateFormat) : label(row, r.title),
+      detail: [r.date && r.date !== r.title ? fmtDate(row[r.date], settings.dateFormat) : "", ...r.subtitle.map((n) => label(row, n))].filter((x) => x && x !== "—").join(" · "),
+      href: `/${r.key}/${row.id}`,
+    }));
+  }));
+  return groups.flat();
+}
+
+/* ---------- cycle & women's health ---------- */
+
+async function cycleUser() {
+  const ctx = await requireUser();
+  if (!ctx.settings.cycleEnabled) throw new UserError("O acompanhamento do ciclo não está ativo.");
+  return ctx;
+}
+
+export async function cycleSettingsAction(_: Result | null, form: FormData): Promise<Result> {
+  return run(async () => {
+    const on = (name: string) => form.get(name) === "on";
+    await patchSettings({ cycleEnabled: on("cycleEnabled"), cyclePregnancy: on("cyclePregnancy"), cycleInAgenda: on("cycleInAgenda") });
+    return { message: "Preferências do ciclo guardadas" };
+  });
+}
+
+export async function periodAction(id: string | null, _: Result | null, form: FormData): Promise<Result> {
+  return run(async () => {
+    const { db, user } = await cycleUser();
+    await savePeriod(db, user.id, { start: str(form, "start"), end: str(form, "end"), notes: str(form, "notes") }, id ?? undefined);
+    return { message: "Período guardado" };
+  });
+}
+
+/** One-tap "started on" / "ended on" for the chosen day. */
+export async function markPeriodAction(date: string, id: string | null): Promise<Result> {
+  return run(async () => {
+    const { db, user } = await cycleUser();
+    if (!id) await savePeriod(db, user.id, { start: date });
+    else {
+      const current = (await cycleData(db, user.id)).periods.find((p) => p.id === id);
+      if (!current) throw new UserError("Período não encontrado.");
+      await savePeriod(db, user.id, { ...current, end: date }, id);
+    }
+    return { message: id ? "Fim do período registado" : "Início do período registado" };
+  });
+}
+
+export async function dayLogAction(_: Result | null, form: FormData): Promise<Result> {
+  return run(async () => {
+    const { db, user } = await cycleUser();
+    const kept = await saveDay(db, user.id, { ...Object.fromEntries(form), symptoms: form.getAll("symptoms") });
+    return { message: kept ? "Dia registado" : "Registo do dia removido" };
+  });
+}
+
+export async function deleteCycleEntryAction(id: string): Promise<Result> {
+  return run(async () => {
+    const { db, user } = await requireUser();
+    await deleteEntry(db, user.id, id);
+    return { message: "Eliminado" };
+  });
+}
+
+export async function deleteCycleDataAction(): Promise<Result> {
+  return run(async () => {
+    const { db, user } = await requireUser();
+    await deleteAllCycleData(db, user.id);
+    await auth.audit(db, user.id, "dados de ciclo e saúde feminina eliminados");
+    return { message: "Dados eliminados" };
+  });
+}

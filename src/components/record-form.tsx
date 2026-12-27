@@ -1,0 +1,71 @@
+"use client";
+
+import { saveAction } from "@/app/actions";
+import { RESOURCES } from "@/lib/resources";
+import { ActionForm } from "./client";
+
+export function RecordForm({ resource, id = null, link = null, values, submit, links }: {
+  resource: string; id?: string | null; link?: { type: string; id: string } | null; values: Record<string, string>; submit?: string;
+  links?: { value: string; group: string; title: string; date: string | null }[];
+}) {
+  const r = RESOURCES[resource]!;
+  const current = link ? `${link.type}:${link.id}` : values.associado ?? "";
+  // A file attached to a task or a note must not lose that link just by being edited.
+  const choices = links && current && !links.some((l) => l.value === current)
+    ? [...links, { value: current, group: "Outro registo", title: "Manter a associação atual", date: null }]
+    : links;
+  return (
+    <ActionForm action={saveAction.bind(null, resource, id, link)} submit={submit} className="card grid gap-4 sm:grid-cols-2">
+      {r.fields.map((f) => {
+        const uid = `f-${resource}-${f.name}`;
+        const required = f.required || (f.type === "file" && !id);
+        const common = { id: uid, name: f.name, required, className: "input", defaultValue: values[f.name] ?? (id ? "" : f.initial ?? "") };
+        if (f.type === "checkbox")
+          return (
+            <label key={f.name} className="flex items-center gap-2 self-end pb-3 text-sm">
+              <input type="checkbox" name={f.name} defaultChecked={id ? values[f.name] === "on" : (values[f.name] ?? f.initial) === "on"} className="size-4 accent-[var(--sage-deep)]" />
+              {f.label}
+            </label>
+          );
+        return (
+          <div key={f.name} className={f.wide ? "sm:col-span-2" : ""}>
+            <label className="label" htmlFor={uid}>{f.label}{required && " *"}</label>
+            {f.type === "textarea" ? <textarea {...common} rows={3} />
+              : f.type === "select" ? (
+                <select {...common}>
+                  {!f.initial && <option value="">Escolher…</option>}
+                  {f.options!.map((o) => typeof o === "string" ? <option key={o}>{o}</option> : <option key={o.value} value={o.value}>{o.label}</option>)}
+                </select>
+              ) : f.type === "file" ? <input id={uid} name={f.name} type="file" required={required} accept="application/pdf,image/png,image/jpeg,image/webp" className="input" />
+                : (
+                  <>
+                    <input {...common}
+                      // The title is filled from the file name when left empty.
+                      required={required && !(resource === "documentos" && f.name === "title")}
+                      type={f.type === "datetime" ? "datetime-local" : f.type === "times" ? "text" : f.type}
+                      step={f.type === "number" ? "any" : undefined} min={f.min} max={f.max}
+                      list={f.suggestions ? `${uid}-list` : undefined} />
+                    {f.suggestions && <datalist id={`${uid}-list`}>{f.suggestions.map((s) => <option key={s} value={s} />)}</datalist>}
+                  </>
+                )}
+            {f.hint && <p className="mt-1 text-xs text-muted">{f.hint}</p>}
+          </div>
+        );
+      })}
+      {choices && (
+        <div className="sm:col-span-2">
+          <label className="label" htmlFor="f-associado">Associado a</label>
+          <select id="f-associado" name="associado" className="input" defaultValue={current}>
+            <option value="">Sem associação</option>
+            {[...new Set(choices.map((l) => l.group))].map((g) => (
+              <optgroup key={g} label={g}>
+                {choices.filter((l) => l.group === g).map((l) => <option key={l.value} value={l.value}>{l.title}{l.date ? ` (${l.date.split("-").reverse().join("/")})` : ""}</option>)}
+              </optgroup>
+            ))}
+          </select>
+          <p className="mt-1 text-xs text-muted">A consulta, exame, vacina ou tratamento a que este documento pertence.</p>
+        </div>
+      )}
+    </ActionForm>
+  );
+}

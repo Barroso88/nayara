@@ -1,0 +1,38 @@
+name: Imagem Docker
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  imagem:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: docker build -t ghcr.io/barroso88/nayara:latest -t ghcr.io/barroso88/nayara:${{ github.sha }} .
+      - name: Confirmar que o contentor arranca e que o comando de palavra-passe corre
+        run: |
+          docker run -d --name teste -p 3000:3000 -e APP_KEY="$(openssl rand -base64 32)" ghcr.io/barroso88/nayara:latest
+          for i in $(seq 1 30); do curl -fsS -o /dev/null http://localhost:3000/login && break; sleep 2; done
+          curl -fsS -o /dev/null http://localhost:3000/login || { docker logs teste; exit 1; }
+          docker rm -f teste
+          printf 'palavra-de-teste-1\npalavra-de-teste-1\n' | docker run --rm -i ghcr.io/barroso88/nayara:latest npm run -s db:password -- ninguem@example.test 2>&1 | tee saida.txt || true
+          grep -q "Não existe nenhuma conta" saida.txt
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - run: docker push --all-tags ghcr.io/barroso88/nayara

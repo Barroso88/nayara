@@ -1,0 +1,111 @@
+@import "tailwindcss";
+
+:root {
+  --bg: #fbf4ee; --side: #f8ede5; --card: #fffbf7; --ink: #2f2a26; --muted: #756c64; --line: #efe2d7;
+  --sage: #879b72; --sage-deep: #5b7050; --sage-soft: #e9ecdd; --rose: #dfa9a5; --rose-soft: #fbe4e0; --rose-deep: #b4484d;
+  --gold: #d49b45; --gold-soft: #fbead3; --gold-deep: #8f5d17; --blue-soft: #e3eaf7; --blue-deep: #35558a; --lilac-soft: #eee4f4; --lilac-deep: #6d4f8c; --danger: #a4483f;
+}
+/* The cycle module keeps its own dusty rose, muted sage and ivory in every theme. */
+:root { --cycle: #a95c6b; --cycle-soft: #f6dfe1; --calm: #5f7d5c; --calm-soft: #e2ebdc; --ivory: #fdf8ee; }
+:root[data-theme="escuro"] { --cycle: #c4707f; --cycle-soft: #46303a; --calm: #8fb08b; --calm-soft: #303d2d; --ivory: #2b2621; }
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="sistema"] { --cycle: #c4707f; --cycle-soft: #46303a; --calm: #8fb08b; --calm-soft: #303d2d; --ivory: #2b2621; }
+}
+/* Soft light themes chosen in the preferences; the --sage names carry each theme's accent. */
+:root[data-theme="rosa"] {
+  --bg: #fdf3f4; --side: #fae8eb; --card: #fffafa; --line: #f3dde1; --muted: #7a646a;
+  --sage: #cf8f9e; --sage-deep: #9c5568; --sage-soft: #f8e1e6;
+}
+:root[data-theme="verde"] {
+  --bg: #f3f7f0; --side: #e8efe3; --card: #fcfefb; --line: #dde7d7; --muted: #647064;
+  --sage: #85a886; --sage-deep: #4c7052; --sage-soft: #dfebda;
+}
+:root[data-theme="bege"] {
+  --bg: #f7f1e8; --side: #efe6d8; --card: #fefbf6; --line: #e7dbca; --muted: #74695c;
+  --sage: #b59c80; --sage-deep: #7d654c; --sage-soft: #ede2d0;
+}
+:root[data-theme="amarelo"] {
+  --bg: #fdf8e8; --side: #f9f0d3; --card: #fffdf6; --line: #efe4bd; --muted: #736a4e;
+  --sage: #cfae4e; --sage-deep: #806217; --sage-soft: #f7ecc4;
+}
+:root[data-theme="escuro"] {
+    --bg: #1d1a17; --side: #221e1b; --card: #27231f; --ink: #f0eae3; --muted: #b0a79d; --line: #3d362f;
+    --sage: #9bb198; --sage-deep: #66794f; --sage-soft: #323a2b; --rose: #d69a9a; --rose-soft: #40302e; --rose-deep: #eeadad;
+    --gold: #cfa86f; --gold-soft: #3b3227; --gold-deep: #e2bd83; --blue-soft: #29323f; --blue-deep: #a9c2e6; --lilac-soft: #352e3d; --lilac-deep: #cbb4e2; --danger: #e08b80;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="sistema"] {
+    --bg: #1d1a17; --side: #221e1b; --card: #27231f; --ink: #f0eae3; --muted: #b0a79d; --line: #3d362f;
+    --sage: #9bb198; --sage-deep: #66794f; --sage-soft: #323a2b; --rose: #d69a9a; --rose-soft: #40302e; --rose-deep: #eeadad;
+    --gold: #cfa86f; --gold-soft: #3b3227; --gold-deep: #e2bd83; --blue-soft: #29323f; --blue-deep: #a9c2e6; --lilac-soft: #352e3d; --lilac-deep: #cbb4e2; --danger: #e08b80;
+  }
+}
+
+@theme inline {
+  --color-cycle: var(--cycle); --color-cycle-soft: var(--cycle-soft); --color-calm: var(--calm); --color-calm-soft: var(--calm-soft);
+  --color-bg: var(--bg); --color-card: var(--card); --color-ink: var(--ink); --color-muted: var(--muted);
+  --color-line: var(--line); --color-sage: var(--sage); --color-sage-deep: var(--sage-deep);
+  --color-sage-soft: var(--sage-soft); --color-rose: var(--rose); --color-rose-soft: var(--rose-soft);
+  --color-gold: var(--gold); --color-gold-soft: var(--gold-soft); --color-danger: var(--danger);
+  --color-side: var(--side); --color-rose-deep: var(--rose-deep); --color-gold-deep: var(--gold-deep);
+  --color-blue-soft: var(--blue-soft); --color-blue-deep: var(--blue-deep); --color-lilac-soft: var(--lilac-soft); --color-lilac-deep: var(--lilac-deep);
+  --font-sans: "DM Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Fraunces Variable", ui-serif, Georgia, serif;
+  --font-script: "Caveat Variable", cursive;
+}
+
+@layer base {
+  body { background: var(--bg); color: var(--ink); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
+  h1, h2 { font-weight: 700; letter-spacing: -0.015em; }
+  :focus-visible { outline: 2px solid var(--sage-deep); outline-offset: 2px; }
+}
+
+@layer components {
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 1.1rem; padding: 1.15rem; min-width: 0; box-shadow: 0 10px 28px -20px rgb(122 90 66 / 0.28); }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; min-height: 2.5rem; border-radius: 0.75rem; padding: 0.4rem 1.1rem; font-size: 0.875rem; font-weight: 500; border: 1px solid var(--line); background: var(--card); cursor: pointer; transition: background 0.15s, transform 0.1s, opacity 0.15s; }
+  .btn:hover { background: var(--sage-soft); }
+  .btn:active { transform: scale(0.98); }
+  .btn:disabled { opacity: 0.5; cursor: wait; }
+  .btn-primary { background: var(--sage-deep); border-color: var(--sage-deep); color: #fff; }
+  .btn-primary:hover { background: var(--sage-deep); opacity: 0.9; }
+  .btn-danger { color: var(--danger); }
+  .btn-sm { min-height: 2rem; padding: 0.2rem 0.75rem; font-size: 0.8rem; }
+  .input { width: 100%; min-height: 2.75rem; border-radius: 0.8rem; border: 1px solid var(--line); background: var(--card); padding: 0.55rem 0.85rem; font-size: 1rem; }
+  .input:focus { border-color: var(--sage); }
+  .label { display: block; font-size: 0.8rem; font-weight: 500; color: var(--muted); margin-bottom: 0.3rem; }
+  .chip { display: inline-flex; align-items: center; border-radius: 999px; padding: 0.1rem 0.6rem; font-size: 0.72rem; background: var(--sage-soft); white-space: nowrap; }
+  .seg { display: inline-flex; flex-wrap: wrap; gap: 0.15rem; border-radius: 0.85rem; background: var(--side); padding: 0.2rem; }
+  .seg > * { border: 0; border-radius: 0.7rem; padding: 0.35rem 0.9rem; font-size: 0.8rem; font-weight: 500; cursor: pointer; }
+  .seg > [aria-current], .seg > [aria-pressed="true"] { background: var(--sage-deep); color: #fff; }
+  .tabs { display: flex; gap: 1.5rem; overflow-x: auto; border-bottom: 1px solid var(--line); margin-bottom: 1.1rem; }
+  .tabs > a { padding-bottom: 0.55rem; font-size: 0.9rem; font-weight: 500; color: var(--muted); border-bottom: 2px solid transparent; white-space: nowrap; }
+  .tabs > a[aria-current] { color: var(--ink); font-weight: 700; border-color: var(--sage-deep); }
+  .skeleton { border-radius: 1.25rem; background: var(--line); opacity: 0.6; animation: pulse 1.4s ease-in-out infinite; }
+  .rise { animation: rise 0.35s ease both; }
+}
+
+@keyframes pulse { 50% { opacity: 0.3; } }
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+dialog { margin: auto; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 1.25rem; padding: 1.5rem; width: min(30rem, calc(100vw - 2rem)); }
+dialog::backdrop { background: rgb(30 32 28 / 0.35); backdrop-filter: blur(2px); }
+
+@layer components {
+  .cycle-hero { background: linear-gradient(160deg, var(--cycle-soft), var(--ivory) 65%); }
+  .cycle-calendar { background: var(--ivory); }
+  .cycle-day { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.15rem; min-height: 2.75rem; border-radius: 999px; border: 2px solid transparent; font-size: 0.85rem; }
+  .cycle-day.is-period { background: var(--cycle); color: #fff; }
+  .cycle-day.is-predicted { border: 2px dashed var(--cycle); background: color-mix(in srgb, var(--cycle-soft) 60%, transparent); }
+  .cycle-day.is-fertile { background: var(--calm-soft); }
+  .cycle-day.is-ovulation { border: 2px solid var(--calm); }
+  a.cycle-day[aria-current] { outline: 2px solid var(--ink); outline-offset: 1px; }
+  .cycle-key { width: 1rem; height: 1rem; min-height: 0; flex: none; }
+  .phase-menstrual { background: var(--cycle); }
+  .phase-folicular { background: var(--calm-soft); }
+  .phase-ovulatoria { background: var(--calm); }
+  .phase-lutea { background: var(--cycle-soft); }
+  .chip-toggle { display: inline-flex; align-items: center; min-height: 2.5rem; padding: 0.35rem 0.9rem; border-radius: 999px; border: 1px solid var(--line); background: var(--card); font-size: 0.85rem; cursor: pointer; user-select: none; }
+  .chip-toggle:has(:checked) { background: var(--cycle); border-color: var(--cycle); color: #fff; }
+  .chip-toggle:has(:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
+}

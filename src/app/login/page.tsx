@@ -1,0 +1,47 @@
+import { redirect } from "next/navigation";
+import { loginAction, registerAction } from "@/app/actions";
+import { Lotus } from "@/components/art";
+import { ActionForm } from "@/components/client";
+import { getDb } from "@/db";
+import { registrationOpen } from "@/lib/auth";
+import { APP_NAME } from "@/lib/format";
+import { currentUser } from "@/lib/session";
+
+export const metadata = { title: "Entrar" };
+export const dynamic = "force-dynamic";
+
+export default async function Login({ searchParams }: { searchParams: Promise<{ registo?: string }> }) {
+  if (await currentUser()) redirect("/dashboard");
+  const open = await registrationOpen(await getDb());
+  // With ALLOW_REGISTRATION the form for a new account is behind ?registo=1.
+  const firstRun = open && (process.env.ALLOW_REGISTRATION !== "true" || (await searchParams).registo === "1");
+  const input = (name: string, label: string, type: string, extra: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
+    <div>
+      <label className="label" htmlFor={name}>{label}</label>
+      <input id={name} name={name} type={type} required className="input" {...extra} />
+    </div>
+  );
+  return (
+    <main className="grid min-h-dvh place-items-center p-4">
+      <div className="rise w-full max-w-sm">
+        <Lotus className="mx-auto mb-2 h-12 w-20 text-gold-deep" />
+        <h1 className="text-center font-serif text-4xl font-medium text-gold-deep">{APP_NAME}</h1>
+        <p className="mb-6 mt-2 text-center text-sm text-muted">{firstRun ? "Vamos preparar o teu espaço privado." : "O teu espaço privado."}</p>
+        {firstRun ? (
+          <ActionForm key="registo" action={registerAction} submit="Criar a minha conta" className="card grid gap-4">
+            {input("name", "Como te chamas?", "text", { autoComplete: "name" })}
+            {input("email", "Email", "email", { autoComplete: "email" })}
+            {input("password", "Palavra-passe (mínimo 10 caracteres)", "password", { autoComplete: "new-password", minLength: 10 })}
+            {input("photo", "Fotografia de perfil (opcional, até 2 MB)", "file", { required: false, accept: "image/png,image/jpeg,image/webp" })}
+            <label className="flex gap-2 text-sm"><input type="checkbox" name="demo" defaultChecked className="mt-1 accent-[var(--sage-deep)]" />Começar com dados de demonstração fictícios, que podes remover depois.</label>
+          </ActionForm>
+        ) : (
+          <ActionForm key="entrar" action={loginAction} submit="Entrar" className="card grid gap-4">
+            {input("email", "Email", "email", { autoComplete: "username" })}
+            {input("password", "Palavra-passe", "password", { autoComplete: "current-password" })}
+          </ActionForm>
+        )}
+      </div>
+    </main>
+  );
+}

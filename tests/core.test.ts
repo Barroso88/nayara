@@ -1,0 +1,325 @@
+import { beforeAll, describe, expect, it } from "vitest";
+import { eq } from "drizzle-orm";
+import { memoryDb, type Db } from "@/db";
+import * as s from "@/db/schema";
+import { conflicts, expand, occurrences } from "@/lib/agenda";
+import { changeCredentials, createSession, deleteAccount, login, register, resetPassword, sessionUser } from "@/lib/auth";
+import { exportData, importData } from "@/lib/backup";
+import { decryptBytes, decryptText, encryptText, hashPassword, verifyPassword } from "@/lib/crypto";
+import { analyze, cycleData, dayMarks, deleteAllCycleData, deleteEntry, saveDay, savePeriod, type Period } from "@/lib/cycle";
+import { loadDemo, removeDemo } from "@/lib/demo";
+import { addDays, addMonths, today } from "@/lib/format";
+import { deleteRecord, getRecord, listRecords, logDose, readFile, saveRecord, setHabitValue } from "@/lib/records";
+import { activeReminders, setReminderState } from "@/lib/reminders";
+
+process.env.APP_KEY = Buffer.alloc(32, 7).toString("base64");
+const PDF = Buffer.from("%PDF-1.4 documento ficticio");
+
+let db: Db, ana: string, rita: string;
+
+beforeAll(async () => {
+  db = await memoryDb();
+  process.env.ALLOW_REGISTRATION = "true";
+  ana = (await register(db, { name: "Ana Teste", email: "ana@example.test", password: "palavra-passe-1" })).id;
+  rita = (await register(db, { name: "Rita Teste", email: "rita@example.test", password: "palavra-passe-2" })).id;
+});
+
+describe("cifra", () => {
+  it("cifra e decifra, sem guardar o texto em claro", () => {
+    const c = encryptText("nota privada");
+    expect(c).not.toContain("privada");
+    expect(decryptText(c)).toBe("nota privada");
+  });
+  it("rejeita dados adulterados", () => {
+    const raw = Buffer.from(encryptText("segredo").slice(5), "base64");
+    raw[raw.length - 1]! ^= 1;
+    expect(() => decryptText("enc1:" + raw.toString("base64"))).toThrow();
+  });
+  it("verifica palavras-passe", async () => {
+    const hash = await hashPassword("abcdefghij");
+    expect(await verifyPassword("abcdefghij", hash)).toBe(true);
+    expect(await verifyPassword("abcdefghik", hash)).toBe(false);
+  });
+});
+
+describe("autenticação", () => {
+  it("fecha o registo depois da primeira conta, salvo configuração", async () => {
+    delete process.env.ALLOW_REGISTRATION;
+    await expect(register(db, { name: "X", email: "x@example.test", password: "palavra-passe-3" })).rejects.toThrow("fechado");
+  });
+  it("cria e valida sessões; o token não é guardado em claro", async () => {
+    const user = await login(db, "ANA@example.test", "palavra-passe-1");
+    const { token } = await createSession(db, user.id, "teste");
+    expect((await sessionUser(db, token))?.id).toBe(ana);
+    expect(await sessionUser(db, "token-inventado")).toBeNull();
+    const [row] = await db.select().from(s.sessions).where(eq(s.sessions.userId, ana));
+    expect(row!.id).not.toBe(token);
+  });
+  it("não distingue email desconhecido de palavra-passe errada e limita tentativas", async () => {
+    await expect(login(db, "ninguem@example.test", "x")).rejects.toThrow("incorretos");
+    for (let i = 0; i < 8; i++) await expect(login(db, "rita@example.test", "errada")).rejects.toThrow("incorretos");
+    await expect(login(db, "rita@example.test", "palavra-passe-2")).rejects.toThrow("Demasiadas");
+  });
+  it("exige a palavra-passe atual para alterar credenciais", async () => {
+    await expect(changeCredentials(db, ana, "x", { current: "errada", email: "a@b.pt", next: "" })).rejects.toThrow("atual");
+  });
+});
+
+describe("isolamento entre utilizadoras", () => {
+  let consulta: string, doc: string, med: string, habito: string;
+  beforeAll(async () => {
+    consulta = await saveRecord(db, ana, "consultas", { specialty: "Dermatologia", date: today(), reason: "motivo reservado" });
+    doc = await saveRecord(db, ana, "documentos", { title: "Receita", category: "Receitas médicas" }, { upload: { name: "r.pdf", data: PDF } });
+    med = await saveRecord(db, ana, "medicacao", { name: "Exemplo", times: "20:00, 08:00", stock: "10" });
+    habito = await saveRecord(db, ana, "habitos", { name: "Caminhar", unit: "min", target: "30", step: "10" });
+  });
+  it("outra utilizadora não lê, altera, elimina nem anexa", async () => {
+    expect(await getRecord(db, rita, "consultas", consulta)).toBeNull();
+    expect(await listRecords(db, rita, "consultas")).toHaveLength(0);
+    expect(await readFile(db, rita, doc)).toBeNull();
+    await expect(saveRecord(db, rita, "consultas", { specialty: "X", date: today() }, { id: consulta })).rejects.toThrow("não encontrado");
+    await expect(deleteRecord(db, rita, "consultas", consulta)).rejects.toThrow("não encontrado");
+    await expect(logDose(db, rita, med, today(), "08:00", "tomada")).rejects.toThrow("inválida");
+    await expect(setHabitValue(db, rita, habito, today(), 1)).rejects.toThrow("inválido");
+    await expect(saveRecord(db, rita, "documentos", { title: "t", category: "Outros" }, {
+      upload: { name: "a.pdf", data: PDF }, link: { type: "consultas", id: consulta },
+    })).rejects.toThrow("Associação");
+  });
+  it("um documento pode mudar de acontecimento ou ficar sem associação, nunca para o registo de outra pessoa", async () => {
+    const fields = { title: "Receita", category: "Receitas médicas" };
+    await saveRecord(db, ana, "documentos", fields, { id: doc, link: { type: "medicacao", id: med } });
+    expect((await getRecord(db, ana, "documentos", doc))!.linkedId).toBe(med);
+    await saveRecord(db, ana, "documentos", fields, { id: doc });
+    expect((await getRecord(db, ana, "documentos", doc))!.linkedId).toBe(med);
+    await saveRecord(db, ana, "documentos", fields, { id: doc, link: null });
+    expect((await getRecord(db, ana, "documentos", doc))!.linkedId).toBeNull();
+    const other = await saveRecord(db, rita, "consultas", { specialty: "Outra", date: today() });
+    await expect(saveRecord(db, ana, "documentos", fields, { id: doc, link: { type: "consultas", id: other } })).rejects.toThrow("Associação");
+    await deleteRecord(db, rita, "consultas", other); // the next test expects this account to stay empty
+  });
+
+  it("os documentos ficam guardados quando se elimina o acontecimento", async () => {
+    const visit = await saveRecord(db, ana, "consultas", { specialty: "Cardiologia", date: today() });
+    const file = await saveRecord(db, ana, "documentos", { title: "Relatório", category: "Relatórios médicos" }, { upload: { name: "c.pdf", data: PDF }, link: { type: "consultas", id: visit } });
+    await deleteRecord(db, ana, "consultas", visit);
+    expect(await getRecord(db, ana, "documentos", file)).toMatchObject({ linkedType: null, linkedId: null });
+    expect(await readFile(db, ana, file)).not.toBeNull();
+    await deleteRecord(db, ana, "documentos", file);
+  });
+
+  it("os campos sensíveis e os ficheiros ficam cifrados na base de dados", async () => {
+    const [row] = await db.select().from(s.appointments).where(eq(s.appointments.id, consulta));
+    expect(row!.reason).toMatch(/^enc1:/);
+    expect((await getRecord(db, ana, "consultas", consulta))!.reason).toBe("motivo reservado");
+    const file = await readFile(db, ana, doc);
+    expect(file!.data.toString("latin1")).not.toContain("ficticio");
+    expect(decryptBytes(file!.data).equals(PDF)).toBe(true);
+  });
+  it("sincroniza horários e desconta o stock", async () => {
+    const schedules = await db.select().from(s.medicationSchedules).where(eq(s.medicationSchedules.medicationId, med));
+    expect(schedules.map((x) => x.time).sort()).toEqual(["08:00", "20:00"]);
+    await logDose(db, ana, med, today(), "08:00", "tomada");
+    await logDose(db, ana, med, today(), "08:00", "tomada");
+    expect((await getRecord(db, ana, "medicacao", med))!.stock).toBe(9);
+    await logDose(db, ana, med, today(), "08:00", null);
+    expect((await getRecord(db, ana, "medicacao", med))!.stock).toBe(10);
+  });
+});
+
+describe("validação", () => {
+  it("recusa ficheiros que não são PDF nem imagem", async () => {
+    await expect(saveRecord(db, ana, "documentos", { title: "x", category: "Outros" }, { upload: { name: "a.pdf", data: Buffer.from("<script>") } })).rejects.toThrow("aceites");
+  });
+  it("recusa campos em falta, opções e valores impossíveis", async () => {
+    await expect(saveRecord(db, ana, "consultas", { date: today() })).rejects.toThrow("obrigatório");
+    await expect(saveRecord(db, ana, "tarefas", { title: "t", priority: "urgentíssima" })).rejects.toThrow("opção");
+    await expect(saveRecord(db, ana, "medidas", { kind: "peso", value: "9000", measuredAt: `${today()}T08:00` })).rejects.toThrow("fora");
+    await expect(saveRecord(db, ana, "medidas", { kind: "tensao", value: "120", measuredAt: `${today()}T08:00` })).rejects.toThrow("diastólica");
+  });
+  it("converte libras para quilogramas", async () => {
+    const id = await saveRecord(db, ana, "medidas", { kind: "peso", value: "132.277", measuredAt: `${today()}T08:00` }, { settings: { weightUnit: "lb" } });
+    expect((await getRecord(db, ana, "medidas", id))!.value).toBeCloseTo(60, 1);
+  });
+  it("cria a tarefa seguinte ao concluir uma recorrente", async () => {
+    const id = await saveRecord(db, ana, "tarefas", { title: "Regar", recurrence: "mensal", dueDate: "2027-01-31" });
+    await saveRecord(db, ana, "tarefas", { title: "Regar", recurrence: "mensal", dueDate: "2027-01-31", status: "concluída" }, { id });
+    const all = (await listRecords(db, ana, "tarefas")).filter((t) => t.title === "Regar");
+    expect(all.map((t) => t.dueDate).sort()).toEqual(["2027-01-31", "2027-02-28"]);
+  });
+});
+
+describe("agenda e lembretes", () => {
+  it("expande recorrências sem perder o dia do mês", () => {
+    expect(addMonths("2027-01-31", 1)).toBe("2027-02-28");
+    const e = { date: "2027-01-31", recurrence: "mensal", recurrenceUntil: null };
+    expect(expand(e, "2027-03-01", "2027-04-30")).toEqual(["2027-03-31", "2027-04-30"]);
+    expect(expand({ date: "2020-01-01", recurrence: "diária", recurrenceUntil: "2027-01-02" }, "2027-01-01", "2027-01-10")).toEqual(["2027-01-01", "2027-01-02"]);
+  });
+  it("deteta sobreposições e ignora cancelados", async () => {
+    const base = { category: "Pessoal", date: "2030-05-05" };
+    await saveRecord(db, ana, "eventos", { ...base, title: "A", startTime: "10:00", endTime: "11:00" });
+    await saveRecord(db, ana, "eventos", { ...base, title: "B", startTime: "10:30" });
+    await saveRecord(db, ana, "eventos", { ...base, title: "C", startTime: "10:45", status: "cancelado" });
+    await saveRecord(db, ana, "eventos", { ...base, title: "D", startTime: "12:00" });
+    expect(conflicts(await occurrences(db, ana, "2030-05-05", "2030-05-05")).size).toBe(2);
+  });
+  it("gera lembretes e respeita concluídos e categorias desligadas", async () => {
+    const id = await saveRecord(db, ana, "tarefas", { title: "Lembrar", dueDate: today() });
+    const mine = async () => (await activeReminders(db, ana, today(), {})).filter((r) => r.href === `/tarefas/${id}`);
+    const [r] = await mine();
+    expect(r).toBeDefined();
+    await setReminderState(db, ana, r!.key, { done: true });
+    expect(await mine()).toHaveLength(0);
+    expect((await activeReminders(db, ana, today(), { mutedReminders: ["consulta"] })).some((x) => x.type === "consulta")).toBe(false);
+  });
+});
+
+describe("demonstração, cópia e eliminação", () => {
+  it("remove só os dados de demonstração", async () => {
+    const before = (await listRecords(db, ana, "consultas")).length;
+    await loadDemo(db, ana);
+    expect((await listRecords(db, ana, "consultas")).length).toBeGreaterThan(before);
+    await removeDemo(db, ana);
+    expect((await listRecords(db, ana, "consultas")).length).toBe(before);
+  });
+  it("exporta e restaura tudo, incluindo ficheiros", async () => {
+    const backup = JSON.parse(JSON.stringify(await exportData(db, ana)));
+    const count = (await listRecords(db, ana, "consultas")).length;
+    await importData(db, ana, backup);
+    expect((await listRecords(db, ana, "consultas")).length).toBe(count);
+    const [doc] = await listRecords(db, ana, "documentos");
+    expect(decryptBytes((await readFile(db, ana, doc!.id))!.data).equals(PDF)).toBe(true);
+    await expect(importData(db, ana, { app: "outra" })).rejects.toThrow("cópia");
+  });
+  it("não deixa uma cópia alheia tocar nos dados da dona", async () => {
+    const backup = JSON.parse(JSON.stringify(await exportData(db, ana)));
+    await expect(importData(db, rita, backup)).rejects.toThrow(); // ids belong to Ana
+    expect((await listRecords(db, ana, "consultas")).length).toBeGreaterThan(0);
+    expect(await listRecords(db, rita, "consultas")).toHaveLength(0);
+  });
+  it("eliminar a conta apaga todos os registos", async () => {
+    await deleteAccount(db, ana, "palavra-passe-1");
+    expect(await db.select().from(s.appointments).where(eq(s.appointments.userId, ana))).toHaveLength(0);
+    expect(await db.select().from(s.documentBlobs)).toHaveLength(0);
+  });
+});
+
+const period = (start: string, days = 5): Period => ({ id: start, start, end: addDays(start, days - 1), notes: null, demo: false });
+const regular = ["2030-01-01", "2030-01-29", "2030-02-26", "2030-03-26"].map((d) => period(d));
+
+describe("estimativas do ciclo", () => {
+  it("sem dados suficientes não inventa datas", () => {
+    const a = analyze([period("2030-01-01")], "2030-01-10");
+    expect(a.expected).toBeNull();
+    expect(a.upcoming).toEqual([]);
+    expect(a.day).toBe(10);
+    expect(a.phase).toBeNull();
+  });
+  it("com um ciclo estima o próximo período, mas não a ovulação", () => {
+    const a = analyze(regular.slice(0, 2), "2030-02-05");
+    expect(a.expected).toBe("2030-02-26");
+    expect(a.current!.ovulation).toBeNull();
+  });
+  it("com três ciclos estima ovulação, janela fértil e fases", () => {
+    const a = analyze(regular, "2030-04-04");
+    expect(a).toMatchObject({ avgCycle: 28, avgPeriod: 5, spread: 0, expected: "2030-04-23", phase: "folicular", day: 10 });
+    expect(a.current).toMatchObject({ ovulation: "2030-04-09", fertileFrom: "2030-04-04", fertileTo: "2030-04-10" });
+    expect(analyze(regular, "2030-03-27").phase).toBe("menstrual");
+    expect(analyze(regular, "2030-04-09").phase).toBe("ovulatória");
+    expect(analyze(regular, "2030-04-15").phase).toBe("lútea");
+  });
+  it("separa o registado do estimado no calendário", () => {
+    const now = "2030-04-04";
+    const a = analyze(regular, now);
+    expect(dayMarks("2030-03-28", regular, a, now)).toMatchObject({ recorded: true, predicted: false });
+    expect(dayMarks("2030-04-24", regular, a, now)).toMatchObject({ recorded: false, predicted: true });
+    expect(dayMarks("2030-04-09", regular, a, now)).toMatchObject({ fertile: true, ovulation: true });
+  });
+  it("passada a data prevista, não desenha mais futuro", () => {
+    const a = analyze(regular, "2030-05-02");
+    expect(a.overdue).toBe(9);
+    expect(a.upcoming).toEqual([]);
+    expect(a.phase).toBeNull();
+  });
+  it("ignora falhas nos registos e assinala ciclos diferentes", () => {
+    const gap = analyze([...regular, period("2030-09-01")], "2030-09-02");
+    expect(gap.avgCycle).toBe(28);
+    expect(gap.cycles.some((c) => c.gap)).toBe(true);
+    const odd = analyze([...regular, period("2030-05-05")], "2030-05-06");
+    expect(odd.cycles.filter((c) => c.different).map((c) => c.length)).toEqual([40]);
+  });
+  it("em pausa não há estimativas", () => {
+    const a = analyze(regular, "2030-04-04", { paused: true });
+    expect([a.expected, a.current, a.phase]).toEqual([null, null, null]);
+  });
+});
+
+describe("dados do ciclo", () => {
+  let ana: string, rita: string, first: string;
+  const now = today();
+  beforeAll(async () => {
+    process.env.ALLOW_REGISTRATION = "true";
+    ana = (await register(db, { name: "Ana", email: "ana.ciclo@example.test", password: "palavra-passe-1" })).id;
+    rita = (await register(db, { name: "Rita", email: "rita.ciclo@example.test", password: "palavra-passe-2" })).id;
+    await savePeriod(db, ana, { start: addDays(now, -40), end: addDays(now, -36), notes: "nota muito privada" });
+    await saveDay(db, ana, { date: addDays(now, -1), mood: "4", symptoms: ["acne"], notes: "segredo do dia" });
+    first = (await cycleData(db, ana)).periods[0]!.id;
+  });
+
+  it("valida datas e sobreposições", async () => {
+    await expect(savePeriod(db, ana, { start: addDays(now, 1) })).rejects.toThrow("futuro");
+    await expect(savePeriod(db, ana, { start: "2030-02-30" })).rejects.toThrow("início");
+    await expect(savePeriod(db, ana, { start: addDays(now, -10), end: addDays(now, -12) })).rejects.toThrow("anterior");
+    await expect(savePeriod(db, ana, { start: addDays(now, -38) })).rejects.toThrow("Já existe");
+    await expect(saveDay(db, ana, { date: now, mood: "9" })).rejects.toThrow("inválido");
+  });
+  it("nada fica legível na base de dados, nem as datas", async () => {
+    const stored = JSON.stringify(await db.select().from(s.cycleEntries));
+    for (const secret of ["muito privada", "segredo do dia", "acne", addDays(now, -40), addDays(now, -1)])
+      expect(stored.replaceAll(/"(createdAt|updatedAt)":"[^"]*"/g, "")).not.toContain(secret);
+  });
+  it("guarda um registo por dia e apaga o dia vazio", async () => {
+    await saveDay(db, ana, { date: addDays(now, -1), mood: "2" });
+    expect((await cycleData(db, ana)).days).toMatchObject([{ mood: 2, symptoms: [] }]);
+    await saveDay(db, ana, { date: addDays(now, -2), mood: "3" });
+    await saveDay(db, ana, { date: addDays(now, -2), mood: "", symptoms: [] });
+    expect((await cycleData(db, ana)).days).toHaveLength(1);
+  });
+  it("permite corrigir datas", async () => {
+    await savePeriod(db, ana, { start: addDays(now, -41), end: addDays(now, -37) }, first);
+    expect((await cycleData(db, ana)).periods).toMatchObject([{ id: first, start: addDays(now, -41) }]);
+  });
+  it("outra utilizadora não vê, altera nem elimina", async () => {
+    expect(await cycleData(db, rita)).toEqual({ periods: [], days: [] });
+    await expect(savePeriod(db, rita, { start: addDays(now, -5) }, first)).rejects.toThrow("não encontrado");
+    await expect(deleteEntry(db, rita, first)).rejects.toThrow("não encontrado");
+    await deleteAllCycleData(db, rita);
+    expect((await cycleData(db, ana)).periods).toHaveLength(1);
+  });
+  it("exporta, restaura e elimina tudo", async () => {
+    await saveRecord(db, ana, "feminina", { kind: "Nota médica", title: "Nota", date: now, notes: "reservado" });
+    const copy = JSON.parse(JSON.stringify(await exportData(db, ana)));
+    await deleteAllCycleData(db, ana);
+    expect(await cycleData(db, ana)).toEqual({ periods: [], days: [] });
+    expect(await db.select().from(s.womenRecords).where(eq(s.womenRecords.userId, ana))).toHaveLength(0);
+    await importData(db, ana, copy);
+    const back = await cycleData(db, ana);
+    expect([back.periods.length, back.days.length]).toEqual([1, 1]);
+  });
+});
+
+describe("repor a palavra-passe", () => {
+  it("troca a palavra-passe, termina as sessões e desbloqueia o login", async () => {
+    const db = await memoryDb();
+    process.env.ALLOW_REGISTRATION = "true";
+    const { id } = await register(db, { name: "Eva", email: "eva@example.test", password: "palavra-antiga-1" });
+    const { token } = await createSession(db, id, null);
+    for (let i = 0; i < 9; i++) await login(db, "eva@example.test", "errada").catch(() => {});
+    await expect(resetPassword(db, "eva@example.test", "curta")).rejects.toThrow("10 caracteres");
+    await expect(resetPassword(db, "ninguem@example.test", "palavra-nova-123")).rejects.toThrow("Não existe");
+    await resetPassword(db, " EVA@example.test ", "palavra-nova-123");
+    expect(await sessionUser(db, token)).toBeNull();
+    await expect(login(db, "eva@example.test", "palavra-antiga-1")).rejects.toThrow("incorretos");
+    expect((await login(db, "eva@example.test", "palavra-nova-123")).id).toBe(id);
+  });
+});
