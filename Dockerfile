@@ -18,6 +18,7 @@ COPY --from=build /app/.next ./.next
 COPY --from=build /app/drizzle ./drizzle
 COPY --from=build /app/scripts ./scripts
 COPY --from=build /app/src ./src
+COPY --from=build /app/public ./public
 COPY docker-entrypoint.sh /usr/local/bin/
 VOLUME /app/data
 EXPOSE 3000

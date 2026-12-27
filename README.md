@@ -99,6 +99,7 @@ No Unraid, em **Docker → Add Container**:
 | Repository | `ghcr.io/barroso88/nayara:latest` |
 | Port | `3000` (contentor) → porta livre à escolha |
 | Path | `/app/data` → `/mnt/user/appdata/nayara` |
+| Icon URL | `http://IP-DO-UNRAID:PORTA/icon-512.png` |
 | Variable `APP_KEY` | resultado de `openssl rand -base64 32` |
 | Variable `ALLOW_HTTP` | `true`, só se acederes por `http://IP:porta` |
 
