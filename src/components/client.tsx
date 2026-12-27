@@ -67,27 +67,79 @@ export function ActionButton({ action, confirm, confirmLabel = "Eliminar", class
   );
 }
 
-/** Phone photos are several MB and the avatar loads on every page, so it is scaled down before upload. */
-async function shrinkPhoto(e: React.FormEvent<HTMLFormElement>) {
-  const input = e.target as HTMLInputElement;
-  const file = input.name === "photo" && input.files?.[0];
-  if (!file) return;
-  try {
-    const image = await createImageBitmap(file); // applies the camera's rotation
-    const scale = Math.min(1, 1024 / Math.max(image.width, image.height));
-    const canvas = Object.assign(document.createElement("canvas"), { width: Math.round(image.width * scale), height: Math.round(image.height * scale) });
-    const context = canvas.getContext("2d")!;
-    context.fillStyle = "#fff"; // JPEG has no transparency
-    context.fillRect(0, 0, canvas.width, canvas.height);
-    context.drawImage(image, 0, 0, canvas.width, canvas.height);
-    const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/jpeg", 0.88));
-    if (!blob || blob.size >= file.size) return;
-    const list = new DataTransfer();
-    list.items.add(new File([blob], "foto.jpg", { type: blob.type }));
-    input.files = list.files;
-  } catch {
-    // Not an image the browser can read: send it as chosen and let the server explain.
+type Picked = { input: HTMLInputElement; image: ImageBitmap };
+type Crop = { x: number; y: number; zoom: number }; // centre of the square, in image pixels
+
+/** Draws the chosen square of the photo, keeping it inside the image. Returns the clamped crop. */
+function drawCrop(canvas: HTMLCanvasElement, image: ImageBitmap, crop: Crop) {
+  const side = Math.min(image.width, image.height) / crop.zoom;
+  const clamp = (v: number, max: number) => Math.min(Math.max(v, side / 2), max - side / 2);
+  const next = { ...crop, x: clamp(crop.x, image.width), y: clamp(crop.y, image.height) };
+  const context = canvas.getContext("2d")!;
+  context.fillStyle = "#fff"; // JPEG has no transparency
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.drawImage(image, next.x - side / 2, next.y - side / 2, side, side, 0, 0, canvas.width, canvas.height);
+  return next;
+}
+
+/**
+ * Drag and zoom the chosen photo. What is inside the circle is what gets uploaded, at most 1024 px,
+ * since the avatar loads on every page and phone photos are several MB.
+ */
+function PhotoCrop({ input, image, close }: Picked & { close: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const drag = useRef<{ x: number; y: number } | null>(null);
+  const used = useRef(false);
+  const [crop, setCrop] = useState<Crop>({ x: image.width / 2, y: image.height / 2, zoom: 1 });
+
+  useEffect(() => { dialog.current?.showModal(); }, []);
+  useEffect(() => { drawCrop(canvas.current!, image, crop); }, [image, crop]);
+
+  const move = (dx: number, dy: number) => setCrop((c) => {
+    const perPixel = Math.min(image.width, image.height) / c.zoom / canvas.current!.clientWidth;
+    return drawCrop(canvas.current!, image, { ...c, x: c.x - dx * perPixel, y: c.y - dy * perPixel });
+  });
+
+  async function use() {
+    const size = Math.round(Math.min(1024, Math.min(image.width, image.height) / crop.zoom));
+    const out = Object.assign(document.createElement("canvas"), { width: size, height: size });
+    drawCrop(out, image, crop);
+    const blob = await new Promise<Blob | null>((done) => out.toBlob(done, "image/jpeg", 0.88));
+    if (blob) {
+      const list = new DataTransfer();
+      list.items.add(new File([blob], "foto.jpg", { type: blob.type }));
+      input.files = list.files;
+      used.current = true;
+    }
+    dialog.current?.close();
   }
+
+  return (
+    // Closing any other way (Cancel, Escape) leaves no photo chosen.
+    <dialog ref={dialog} onClose={() => { if (!used.current) input.value = ""; close(); }}>
+      <p className="mb-1 font-semibold">Ajustar a fotografia</p>
+      <p className="mb-4 text-sm text-muted">Arrasta para posicionar e usa o controlo para ampliar.</p>
+      <canvas ref={canvas} width={512} height={512} tabIndex={0} aria-label="Pré-visualização da fotografia. Usa as setas para mover."
+        className="mx-auto block aspect-square w-64 max-w-full cursor-grab touch-none rounded-full border border-line"
+        onPointerDown={(e) => { drag.current = { x: e.clientX, y: e.clientY }; e.currentTarget.setPointerCapture(e.pointerId); }}
+        onPointerMove={(e) => { if (!drag.current) return; move(e.clientX - drag.current.x, e.clientY - drag.current.y); drag.current = { x: e.clientX, y: e.clientY }; }}
+        onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }}
+        onKeyDown={(e) => {
+          const step = { ArrowLeft: [-10, 0], ArrowRight: [10, 0], ArrowUp: [0, -10], ArrowDown: [0, 10] }[e.key];
+          if (step) { e.preventDefault(); move(step[0]!, step[1]!); }
+        }} />
+      <label className="mt-4 flex items-center gap-3 text-sm">
+        Ampliar
+        <input type="range" min={1} max={4} step={0.01} value={crop.zoom} className="flex-1 accent-[var(--sage-deep)]"
+          onChange={(e) => { const zoom = Number(e.target.value); setCrop((c) => drawCrop(canvas.current!, image, { ...c, zoom })); }} />
+      </label>
+      <div className="mt-5 flex justify-end gap-2">
+        <button type="button" className="btn" onClick={() => dialog.current?.close()}>Cancelar</button>
+        <button type="button" className="btn btn-primary" onClick={use}>Usar fotografia</button>
+      </div>
+    </dialog>
+  );
 }
 
 export function ActionForm({ action, children, submit = "Guardar", className = "", danger }: {
@@ -97,6 +149,17 @@ export function ActionForm({ action, children, submit = "Guardar", className = "
   const [state, run, pending] = useActionState(action, null);
   const values = useRef<FormData | null>(null);
   const form = useRef<HTMLFormElement>(null);
+  const [picked, setPicked] = useState<Picked | null>(null);
+  async function pickPhoto(e: React.FormEvent<HTMLFormElement>) {
+    const input = e.target as HTMLInputElement;
+    const file = input.name === "photo" && input.files?.[0];
+    if (!file) return;
+    try {
+      setPicked({ input, image: await createImageBitmap(file) }); // applies the camera's rotation
+    } catch {
+      // Not an image the browser can read: send it as chosen and let the server explain.
+    }
+  }
   useEffect(() => {
     if (!state) return;
     done(state);
@@ -109,8 +172,9 @@ export function ActionForm({ action, children, submit = "Guardar", className = "
       }
   }, [state]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <form ref={form} onChange={shrinkPhoto} action={(data) => { values.current = data; run(data); }} className={className}>
+    <form ref={form} onChange={pickPhoto} action={(data) => { values.current = data; run(data); }} className={className}>
       {children}
+      {picked && <PhotoCrop {...picked} close={() => setPicked(null)} />}
       {state && !state.ok && <p role="alert" className="col-span-full text-sm text-danger">{state.message}</p>}
       <div className="col-span-full flex justify-end">
         <button className={`btn ${danger ? "btn-danger" : "btn-primary"}`} disabled={pending}>{pending ? "Um momento…" : submit}</button>
