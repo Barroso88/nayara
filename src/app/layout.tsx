@@ -5,20 +5,19 @@ import "@fontsource-variable/fraunces";
 import "@fontsource-variable/caveat";
 import "./globals.css";
 import { Toaster } from "@/components/client";
-import { APP_NAME } from "@/lib/format";
-import { isMale } from "@/lib/session";
+import { APP_NAME, firstName } from "@/lib/format";
+import { currentUser, isMale } from "@/lib/session";
 
 /** The icons live in public/ so that each account can get its own. */
 export async function generateMetadata(): Promise<Metadata> {
-  const male = await isMale();
+  const [user, male] = await Promise.all([currentUser(), isMale()]);
   const file = (name: string) => (male ? `/m-${name}` : `/${name}`);
   return {
     title: { default: APP_NAME, template: `%s · ${APP_NAME}` },
     description: "A tua companheira de vida pessoal.",
     robots: { index: false, follow: false },
     icons: { icon: file("icon.png"), apple: file("apple-icon.png") },
-    manifest: file("manifest.webmanifest"),
-    appleWebApp: { title: male ? APP_NAME : "Nayara" },
+    appleWebApp: { title: user ? firstName(user.name) : APP_NAME },
   };
 }
 export const viewport: Viewport = { width: "device-width", initialScale: 1 };
@@ -27,6 +26,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const theme = (await cookies()).get("tema")?.value ?? "claro";
   return (
     <html lang="pt-PT" data-theme={theme}>
+      {/* By hand, to send the session cookie: the manifest carries the name of who is signed in. */}
+      <head><link rel="manifest" href="/manifest.webmanifest" crossOrigin="use-credentials" /></head>
       <body>
         {children}
         <Toaster />

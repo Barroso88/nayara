@@ -1,4 +1,4 @@
-# A Minha Vida
+# A Minha Agenda
 
 Aplicação web privada para saúde, bem-estar e organização pessoal. Interface em português de Portugal. Cada pessoa vê a aplicação com o seu próprio nome e fotografia (no registo ou em Definições). A arquitetura e as decisões estão em [docs/arquitetura.md](docs/arquitetura.md).
 

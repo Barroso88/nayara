@@ -1,4 +1,4 @@
-# A Minha Vida — Arquitetura
+# A Minha Agenda — Arquitetura
 
 ## Abordagens consideradas
 1. **Next.js full-stack + Drizzle + PostgreSQL (PGlite em local)** — escolhida. Um só processo, sem instalar base de dados, mesmo código em qualquer alojamento.

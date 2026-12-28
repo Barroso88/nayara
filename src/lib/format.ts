@@ -6,7 +6,7 @@ export const FEMALE_THEMES = ["claro", "rosa", "verde", "bege", "amarelo"] as co
 /** Themes that suit anyone and are always offered. */
 export const COMMON_THEMES = ["escuro", "sistema"] as const;
 
-export const APP_NAME = "A Minha Vida";
+export const APP_NAME = "A Minha Agenda";
 export const firstName = (name: string) => name.trim().split(/\s+/)[0] || APP_NAME;
 
 const pad = (n: number) => String(n).padStart(2, "0");
