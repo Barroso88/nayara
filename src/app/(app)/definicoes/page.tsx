@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { desc, eq } from "drizzle-orm";
 import { Download } from "lucide-react";
-import { credentialsAction, deleteAccountAction, demoAction, profileAction, restoreAction, revokeSessionAction, settingsAction } from "@/app/actions";
-import { ActionButton, ActionForm, ThemePicker } from "@/components/client";
+import { credentialsAction, deleteAccountAction, demoAction, passkeyRemoveAction, profileAction, restoreAction, revokeSessionAction, settingsAction } from "@/app/actions";
+import { ActionButton, ActionForm, PasskeyActivate, ThemePicker } from "@/components/client";
 import { Card, PageHeader } from "@/components/ui";
-import { auditLogs, sessions } from "@/db/schema";
+import { auditLogs, passkeys, sessions } from "@/db/schema";
 import { REMINDER_TYPES } from "@/lib/reminders";
 import { requireUser } from "@/lib/session";
 
@@ -12,9 +12,10 @@ export const metadata = { title: "Definições" };
 
 export default async function SettingsPage() {
   const { db, user, settings, profile } = await requireUser();
-  const [active, audit] = await Promise.all([
+  const [active, audit, keys] = await Promise.all([
     db.select().from(sessions).where(eq(sessions.userId, user.id)).orderBy(desc(sessions.lastSeenAt)),
     db.select().from(auditLogs).where(eq(auditLogs.userId, user.id)).orderBy(desc(auditLogs.createdAt)).limit(30),
+    db.select().from(passkeys).where(eq(passkeys.userId, user.id)).orderBy(desc(passkeys.createdAt)),
   ]);
   const muted = new Set(settings.mutedReminders ?? []);
   const input = (name: string, label: string, type: string, value?: string, extra: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
@@ -87,6 +88,20 @@ export default async function SettingsPage() {
             {input("next", "Nova palavra-passe (opcional)", "password", "", { autoComplete: "new-password" })}
             {input("current", "Palavra-passe atual", "password", "", { autoComplete: "current-password", required: true })}
           </ActionForm>
+        </Card>
+
+        <Card title="Face ID">
+          <p className="mb-3 text-sm text-muted">Entra sem escrever a palavra-passe. A tua cara nunca sai do telemóvel: o servidor guarda apenas uma chave pública.</p>
+          {keys.length > 0 && <ul className="mb-3">{keys.map((k) => (
+            <li key={k.id} className="flex items-center gap-2 border-b border-line py-2 text-sm last:border-0">
+              <span className="min-w-0 flex-1">
+                <span className="block truncate">{k.name} · {k.rpId}</span>
+                <span className="text-xs text-muted">{k.lastUsedAt ? `Usado em ${k.lastUsedAt.toLocaleString("pt-PT")}` : "Ainda não usado"}</span>
+              </span>
+              <ActionButton className="btn btn-sm" action={passkeyRemoveAction.bind(null, k.id)} confirm="Remover este acesso por Face ID?" confirmLabel="Remover">Remover</ActionButton>
+            </li>
+          ))}</ul>}
+          <PasskeyActivate />
         </Card>
 
         <Card title="Sessões ativas">

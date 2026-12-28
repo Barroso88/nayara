@@ -15,6 +15,10 @@ Módulo opcional: só recolhe dados depois de ativado. Calendário de períodos,
 - As estimativas não são método contracetivo nem diagnóstico.
 - Exportação em `/api/exportar?formato=ciclo` e eliminação total no próprio módulo. A agenda em `.ics` nunca inclui dados do ciclo.
 
+## Face ID
+
+Em **Definições → Face ID** ativa-se a entrada sem palavra-passe (passkeys). Só funciona através de um domínio com HTTPS e fica presa a esse domínio. `npm run db:password` remove também os acessos por Face ID.
+
 ## Esqueci-me da palavra-passe
 
 Com a aplicação parada, no computador onde ela corre:

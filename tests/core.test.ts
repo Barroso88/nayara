@@ -1,3 +1,4 @@
+import { createHash, generateKeyPairSync, randomBytes, sign } from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { memoryDb, type Db } from "@/db";
@@ -9,6 +10,7 @@ import { decryptBytes, decryptText, encryptText, hashPassword, verifyPassword } 
 import { analyze, cycleData, dayMarks, deleteAllCycleData, deleteEntry, saveDay, savePeriod, type Period } from "@/lib/cycle";
 import { loadDemo, removeDemo } from "@/lib/demo";
 import { addDays, addMonths, today } from "@/lib/format";
+import { addPasskey, authenticationOptions, passkeyLogin, registrationOptions, removePasskey } from "@/lib/passkeys";
 import { deleteRecord, getRecord, listRecords, logDose, readFile, saveRecord, setHabitValue } from "@/lib/records";
 import { activeReminders, setReminderState } from "@/lib/reminders";
 
@@ -321,5 +323,79 @@ describe("repor a palavra-passe", () => {
     expect(await sessionUser(db, token)).toBeNull();
     await expect(login(db, "eva@example.test", "palavra-antiga-1")).rejects.toThrow("incorretos");
     expect((await login(db, "eva@example.test", "palavra-nova-123")).id).toBe(id);
+  });
+});
+
+/** Plays the part of the phone: makes a key and signs what the server asks. */
+function fakePhone() {
+  const { publicKey, privateKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
+  const jwk = publicKey.export({ format: "jwk" });
+  const id = randomBytes(16);
+  const sha = (v: string | Buffer) => createHash("sha256").update(v).digest();
+  const b64 = (v: Buffer) => v.toString("base64url");
+  const head = (major: number, n: number) => (n < 24 ? Buffer.from([(major << 5) | n]) : n < 256 ? Buffer.from([(major << 5) | 24, n]) : Buffer.from([(major << 5) | 25, n >> 8, n & 255]));
+  const cbor = (v: unknown): Buffer => {
+    if (typeof v === "number") return v >= 0 ? head(0, v) : head(1, -1 - v);
+    if (typeof v === "string") return Buffer.concat([head(3, v.length), Buffer.from(v)]);
+    if (Buffer.isBuffer(v)) return Buffer.concat([head(2, v.length), v]);
+    const map = v as Map<unknown, unknown>;
+    return Buffer.concat([head(5, map.size), ...[...map].flatMap(([k, x]) => [cbor(k), cbor(x)])]);
+  };
+  const client = (type: string, challenge: string, origin: string) => Buffer.from(JSON.stringify({ type, challenge, origin, crossOrigin: false }));
+  // flags: user present (1) + verified by face (4), plus 64 when a new key is attached
+  const authData = (rpId: string, flags: number, count: number, extra = Buffer.alloc(0)) =>
+    Buffer.concat([sha(rpId), Buffer.from([flags, 0, 0, 0, count]), extra]);
+  const base = { id: b64(id), rawId: b64(id), type: "public-key" as const, clientExtensionResults: {} };
+  return {
+    create(challenge: string, rpId: string, origin: string) {
+      const cose = cbor(new Map<number, number | Buffer>([[1, 2], [3, -7], [-1, 1], [-2, Buffer.from(jwk.x!, "base64url")], [-3, Buffer.from(jwk.y!, "base64url")]]));
+      const data = authData(rpId, 0x45, 0, Buffer.concat([Buffer.alloc(16), Buffer.from([0, id.length]), id, cose]));
+      const attestation = cbor(new Map<string, unknown>([["fmt", "none"], ["attStmt", new Map()], ["authData", data]]));
+      return { ...base, response: { clientDataJSON: b64(client("webauthn.create", challenge, origin)), attestationObject: b64(attestation) } };
+    },
+    get(challenge: string, rpId: string, origin: string) {
+      const clientData = client("webauthn.get", challenge, origin);
+      const data = authData(rpId, 0x05, 0);
+      return { ...base, response: { clientDataJSON: b64(clientData), authenticatorData: b64(data), signature: b64(sign("sha256", Buffer.concat([data, sha(clientData)]), privateKey)) } };
+    },
+  };
+}
+
+describe("face id", () => {
+  const site = { rpId: "vida.example.test", origin: "https://vida.example.test" };
+  const phone = fakePhone();
+  const user = async () => (await db.select().from(s.users).where(eq(s.users.email, "face@example.test")))[0]!;
+
+  beforeAll(async () => {
+    process.env.ALLOW_REGISTRATION = "true";
+    await register(db, { name: "Face Teste", email: "face@example.test", password: "palavra-passe-4" });
+  });
+
+  it("só ativa com a palavra-passe certa", async () => {
+    await expect(registrationOptions(db, await user(), "errada-errada", site)).rejects.toThrow("errada");
+    const me = await user();
+    const options = await registrationOptions(db, me, "palavra-passe-4", site);
+    await addPasskey(db, me.id, phone.create(options.challenge, site.rpId, site.origin), "iPhone", site);
+    expect(await db.select().from(s.passkeys)).toHaveLength(1);
+  });
+
+  it("entra, e a mesma resposta não serve duas vezes", async () => {
+    const { challenge } = await authenticationOptions(db, site);
+    const answer = phone.get(challenge, site.rpId, site.origin);
+    expect((await passkeyLogin(db, answer, site)).id).toBe((await user()).id);
+    await expect(passkeyLogin(db, answer, site)).rejects.toThrow("Face ID");
+  });
+
+  it("recusa outra chave, outro domínio e chaves removidas", async () => {
+    const challenge = async () => (await authenticationOptions(db, site)).challenge;
+    await expect(passkeyLogin(db, fakePhone().get(await challenge(), site.rpId, site.origin), site)).rejects.toThrow("Face ID");
+    const other = { rpId: "outro.example.test", origin: "https://outro.example.test" };
+    await expect(passkeyLogin(db, phone.get(await challenge(), other.rpId, other.origin), other)).rejects.toThrow("Face ID");
+    await expect(passkeyLogin(db, phone.get(await challenge(), site.rpId, other.origin), site)).rejects.toThrow("Face ID");
+    const [key] = await db.select().from(s.passkeys);
+    await removePasskey(db, ana, key!.id); // another account cannot remove it
+    expect(await db.select().from(s.passkeys)).toHaveLength(1);
+    await removePasskey(db, (await user()).id, key!.id);
+    await expect(passkeyLogin(db, phone.get(await challenge(), site.rpId, site.origin), site)).rejects.toThrow("Face ID");
   });
 });

@@ -3,8 +3,9 @@
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Search, Check, AlertCircle } from "lucide-react";
-import { searchAction, themeAction, type Hit, type Result } from "@/app/actions";
+import { Search, Check, AlertCircle, ScanFace } from "lucide-react";
+import { startAuthentication, startRegistration } from "@simplewebauthn/browser";
+import { passkeyLoginAction, passkeyLoginOptionsAction, passkeyRegisterAction, passkeyRegisterOptionsAction, searchAction, themeAction, type Hit, type Result } from "@/app/actions";
 
 export function toast(r: Result) {
   window.dispatchEvent(new CustomEvent("app-toast", { detail: r }));
@@ -40,6 +41,53 @@ function useResult() {
     toast(r);
     if (r.ok && r.to) router.push(r.to);
   };
+}
+
+/** Runs a Face ID exchange: ask the server, let the phone sign, send the answer back. */
+async function passkeyExchange<O extends object, R>(ask: () => Promise<Result & { options?: O | undefined }>, sign: (options: O) => Promise<R>, send: (answer: R) => Promise<Result>): Promise<Result | null> {
+  if (!window.PublicKeyCredential) return { ok: false, message: "O Face ID precisa de HTTPS. Abre a aplicação pelo teu domínio." };
+  const asked = await ask();
+  if (!asked.ok || !asked.options) return asked;
+  try {
+    return await send(await sign(asked.options));
+  } catch (e) {
+    const name = (e as Error).name;
+    if (name === "NotAllowedError" || name === "AbortError") return null; // closed by the user
+    return { ok: false, message: name === "InvalidStateError" ? "Este dispositivo já tem o Face ID ativado." : "O Face ID não está disponível neste momento." };
+  }
+}
+
+export function PasskeyLogin() {
+  const [pending, start] = useTransition();
+  const done = useResult();
+  return (
+    <button type="button" className="btn w-full justify-center" disabled={pending} onClick={() => start(async () => {
+      const result = await passkeyExchange(passkeyLoginOptionsAction, (optionsJSON) => startAuthentication({ optionsJSON }), passkeyLoginAction);
+      if (result) done(result);
+    })}><ScanFace size={16} />{pending ? "Um momento…" : "Entrar com Face ID"}</button>
+  );
+}
+
+export function PasskeyActivate() {
+  const [pending, start] = useTransition();
+  const [password, setPassword] = useState("");
+  const done = useResult();
+  return (
+    <form className="grid gap-3" onSubmit={(e) => {
+      e.preventDefault();
+      start(async () => {
+        const result = await passkeyExchange(() => passkeyRegisterOptionsAction(password), (optionsJSON) => startRegistration({ optionsJSON }), passkeyRegisterAction);
+        if (result) done(result);
+        if (result?.ok) setPassword("");
+      });
+    }}>
+      <div>
+        <label className="label" htmlFor="passkey-password">Palavra-passe atual</label>
+        <input id="passkey-password" type="password" className="input" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+      </div>
+      <div className="flex justify-end"><button className="btn btn-primary" disabled={pending}><ScanFace size={16} />{pending ? "Um momento…" : "Ativar Face ID"}</button></div>
+    </form>
+  );
 }
 
 /** A button that runs a server action, optionally after confirmation. */

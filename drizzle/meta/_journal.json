@@ -15,6 +15,13 @@
       "when": 1798410218627,
       "tag": "0001_slow_vulcan",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798496858417,
+      "tag": "0002_polite_lethal_legion",
+      "breakpoints": true
     }
   ]
 }

@@ -36,6 +36,25 @@ export const sessions = pgTable("sessions", {
   expiresAt: ts("expires_at").notNull(),
 });
 
+/** Face ID / Touch ID sign-in (passkeys). Only the public key is stored. */
+export const passkeys = pgTable("passkeys", {
+  id: text("id").primaryKey(), // credential id, base64url
+  userId: owner(),
+  rpId: text("rp_id").notNull(), // the domain it was created on; it only works there
+  publicKey: bytea("public_key").notNull(),
+  counter: integer("counter").notNull(),
+  name: text("name").notNull(),
+  createdAt: ts("created_at").notNull().defaultNow(),
+  lastUsedAt: ts("last_used_at"),
+});
+
+/** One-time values a passkey must sign, so a captured answer cannot be replayed. */
+export const challenges = pgTable("challenges", {
+  challenge: text("challenge").primaryKey(),
+  userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }), // empty while signing in
+  expiresAt: ts("expires_at").notNull(),
+});
+
 export const rateLimits = pgTable("rate_limits", {
   key: text("key").primaryKey(),
   count: integer("count").notNull(),

@@ -13,6 +13,8 @@ import { importData } from "@/lib/backup";
 import { loadDemo, removeDemo } from "@/lib/demo";
 import { cycleData, deleteAllCycleData, deleteEntry, saveDay, savePeriod } from "@/lib/cycle";
 import { addDays, fmtDate, today } from "@/lib/format";
+import * as passkey from "@/lib/passkeys";
+import type { AuthenticationResponseJSON, RegistrationResponseJSON } from "@simplewebauthn/server";
 import { deleteRecord, getRecord, listRecords, logDose, saveRecord, setHabitValue, sniff, TABLES, UserError, type ResourceKey } from "@/lib/records";
 import { REMINDER_TYPES, setReminderState } from "@/lib/reminders";
 import { optionLabel, RESOURCES } from "@/lib/resources";
@@ -54,6 +56,57 @@ export async function loginAction(_: Result | null, form: FormData): Promise<Res
     const user = await auth.login(await getDb(), str(form, "email"), str(form, "password"));
     await startSession(user.id);
     return { message: "Olá novamente", to: "/dashboard" };
+  });
+}
+
+/** Browsers only do Face ID over HTTPS on a domain name (or on localhost). */
+async function site(): Promise<passkey.Site> {
+  const origin = (await headers()).get("origin") ?? "";
+  const url = URL.canParse(origin) ? new URL(origin) : null;
+  const local = url?.hostname === "localhost";
+  if (!url || (url.protocol !== "https:" && !local) || /^[\d.]+$|^\[/.test(url.hostname))
+    throw new UserError("O Face ID só funciona através do teu domínio, com HTTPS.");
+  return { rpId: url.hostname, origin };
+}
+
+export async function passkeyLoginOptionsAction() {
+  let options: Awaited<ReturnType<typeof passkey.authenticationOptions>> | undefined;
+  const result = await run(async () => { options = await passkey.authenticationOptions(await getDb(), await site()); });
+  return { ...result, options };
+}
+
+export async function passkeyLoginAction(response: AuthenticationResponseJSON): Promise<Result> {
+  return run(async () => {
+    const user = await passkey.passkeyLogin(await getDb(), response, await site());
+    await startSession(user.id);
+    return { message: "Olá novamente", to: "/dashboard" };
+  });
+}
+
+export async function passkeyRegisterOptionsAction(password: string) {
+  let options: Awaited<ReturnType<typeof passkey.registrationOptions>> | undefined;
+  const result = await run(async () => {
+    const { db, user } = await requireUser();
+    options = await passkey.registrationOptions(db, user, String(password), await site());
+  });
+  return { ...result, options };
+}
+
+export async function passkeyRegisterAction(response: RegistrationResponseJSON): Promise<Result> {
+  return run(async () => {
+    const { db, user } = await requireUser();
+    const agent = (await headers()).get("user-agent") ?? "";
+    const device = /iPhone|iPad|Macintosh|Android|Windows/.exec(agent)?.[0] ?? "Dispositivo";
+    await passkey.addPasskey(db, user.id, response, device, await site());
+    return { message: "Face ID ativado" };
+  });
+}
+
+export async function passkeyRemoveAction(id: string): Promise<Result> {
+  return run(async () => {
+    const { db, user } = await requireUser();
+    await passkey.removePasskey(db, user.id, String(id));
+    return { message: "Face ID removido" };
   });
 }
 

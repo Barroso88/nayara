@@ -83,7 +83,7 @@ export async function sessionUser(db: Db, token: string) {
 export const endSession = (db: Db, userId: string, sessionId: string) =>
   db.delete(s.sessions).where(and(eq(s.sessions.id, sessionId), eq(s.sessions.userId, userId)));
 
-async function checkPassword(db: Db, userId: string, plain: string) {
+export async function checkPassword(db: Db, userId: string, plain: string) {
   await rateLimit(db, `password:${userId}`, 8, 15);
   const [user] = await db.select().from(s.users).where(eq(s.users.id, userId));
   if (!user || !(await verifyPassword(plain, user.passwordHash))) throw new UserError("A palavra-passe atual está errada.");
@@ -101,6 +101,7 @@ export async function resetPassword(db: Db, rawEmail: string, next: string) {
   if (!user) throw new UserError("Não existe nenhuma conta com esse email.");
   await db.update(s.users).set({ passwordHash: await hashPassword(parsed.data) }).where(eq(s.users.id, user.id));
   await db.delete(s.sessions).where(eq(s.sessions.userId, user.id));
+  await db.delete(s.passkeys).where(eq(s.passkeys.userId, user.id));
   await db.delete(s.rateLimits).where(eq(s.rateLimits.key, `login:${address}`));
   await audit(db, user.id, "palavra-passe reposta no computador");
 }

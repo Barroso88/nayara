@@ -1,8 +1,9 @@
 import { redirect } from "next/navigation";
 import { loginAction, registerAction } from "@/app/actions";
 import { Lotus } from "@/components/art";
-import { ActionForm } from "@/components/client";
+import { ActionForm, PasskeyLogin } from "@/components/client";
 import { getDb } from "@/db";
+import { passkeys } from "@/db/schema";
 import { registrationOpen } from "@/lib/auth";
 import { APP_NAME } from "@/lib/format";
 import { currentUser } from "@/lib/session";
@@ -15,6 +16,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
   const open = await registrationOpen(await getDb());
   // With ALLOW_REGISTRATION the form for a new account is behind ?registo=1.
   const firstRun = open && (process.env.ALLOW_REGISTRATION !== "true" || (await searchParams).registo === "1");
+  const hasPasskey = (await (await getDb()).select({ id: passkeys.id }).from(passkeys).limit(1)).length > 0;
   const input = (name: string, label: string, type: string, extra: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
     <div>
       <label className="label" htmlFor={name}>{label}</label>
@@ -36,10 +38,13 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
             <label className="flex gap-2 text-sm"><input type="checkbox" name="demo" defaultChecked className="mt-1 accent-[var(--sage-deep)]" />Começar com dados de demonstração fictícios, que podes remover depois.</label>
           </ActionForm>
         ) : (
-          <ActionForm key="entrar" action={loginAction} submit="Entrar" className="card grid gap-4">
-            {input("email", "Email", "email", { autoComplete: "username" })}
-            {input("password", "Palavra-passe", "password", { autoComplete: "current-password" })}
-          </ActionForm>
+          <div className="grid gap-3">
+            {hasPasskey && <PasskeyLogin />}
+            <ActionForm key="entrar" action={loginAction} submit="Entrar" className="card grid gap-4">
+              {input("email", "Email", "email", { autoComplete: "username" })}
+              {input("password", "Palavra-passe", "password", { autoComplete: "current-password" })}
+            </ActionForm>
+          </div>
         )}
       </div>
     </main>
