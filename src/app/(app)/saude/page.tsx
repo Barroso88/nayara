@@ -27,7 +27,7 @@ export default async function Health({ searchParams }: { searchParams: Promise<{
   ]);
   const measures = (await listRecords(db, user.id, "medidas")).sort((a, b) => a.measuredAt.localeCompare(b.measuredAt));
   const now = today();
-  const cycleLink = <Link href="/ciclo" className="card cycle-hero mb-3 flex items-center justify-between gap-3 !py-3 text-sm"><span><strong className="block">Ciclo &amp; Saúde Feminina</strong><span className="text-muted">{settings.cycleEnabled ? "Calendário, sintomas e registos ginecológicos" : "Opcional: ativa quando quiseres"}</span></span><span aria-hidden>→</span></Link>;
+  const cycleLink = profile.sex !== "masculino" && <Link href="/ciclo" className="card cycle-hero mb-3 flex items-center justify-between gap-3 !py-3 text-sm"><span><strong className="block">Ciclo &amp; Saúde Feminina</strong><span className="text-muted">{settings.cycleEnabled ? "Calendário, sintomas e registos ginecológicos" : "Opcional: ativa quando quiseres"}</span></span><span aria-hidden>→</span></Link>;
   const timeline = [
     ...conditions.map((c) => ({ date: c.date, type: c.kind, title: c.name, href: `/condicoes/${c.id}` })),
     ...appointments.filter((a) => a.date <= now && a.status !== "cancelado").map((a) => ({ date: a.date, type: "Consulta", title: a.specialty, href: `/consultas/${a.id}` })),

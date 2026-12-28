@@ -40,15 +40,16 @@ export async function loadDemo(db: Db, userId: string) {
     { title: "Fim de semana no Douro", category: "Viagem", date: d(12), location: "Peso da Régua", reminderDays: 7 },
     { title: "Fisioterapia", category: "Tratamento", date: d(0), startTime: "17:00", endTime: "17:45", location: "Clínica Exemplo" },
   ]);
+  const male = (await db.select().from(s.profiles).where(eq(s.profiles.userId, userId)))[0]?.sex === "masculino";
   const appointments = await put(s.appointments, [
-    { specialty: "Ginecologia", doctor: "Dra. Exemplo Martins", clinic: "Clínica Exemplo", date: d(5), startTime: "10:30", endTime: "11:00", reason: encryptText("Consulta anual de rotina (dados fictícios)") },
+    { specialty: male ? "Urologia" : "Ginecologia", doctor: "Dra. Exemplo Martins", clinic: "Clínica Exemplo", date: d(5), startTime: "10:30", endTime: "11:00", reason: encryptText("Consulta anual de rotina (dados fictícios)") },
     { specialty: "Medicina Dentária", doctor: "Dr. Exemplo Costa", clinic: "Sorriso Exemplo", date: d(19), startTime: "15:00" },
     { specialty: "Medicina Geral e Familiar", doctor: "Dr. Exemplo Silva", clinic: "USF Exemplo", date: d(-40), startTime: "09:15", status: "concluído", notesAfter: encryptText("Repetir análises dentro de um ano (texto fictício).") },
   ]);
   const exams = await put(s.examinations, [
     { name: "Hemograma e bioquímica", category: "Análises clínicas", date: d(-35), entity: "Laboratório Exemplo", status: "resultado disponível", results: encryptText("Hemoglobina: 13.4 g/dL\nColesterol total: 182 mg/dL\nGlicose: 88 mg/dL") },
     { name: "Hemograma e bioquímica", category: "Análises clínicas", date: addMonths(now, -13), entity: "Laboratório Exemplo", status: "resultado disponível", results: encryptText("Hemoglobina: 12.9 g/dL\nColesterol total: 194 mg/dL\nGlicose: 91 mg/dL") },
-    { name: "Ecografia mamária", category: "Ecografia", date: d(9), startTime: "08:45", entity: "Imagiologia Exemplo", status: "agendado" },
+    { name: male ? "Ecografia abdominal" : "Ecografia mamária", category: "Ecografia", date: d(9), startTime: "08:45", entity: "Imagiologia Exemplo", status: "agendado" },
   ]);
 
   const measures: object[] = [];
@@ -128,28 +129,30 @@ export async function loadDemo(db: Db, userId: string) {
     await db.insert(s.documentBlobs).values({ documentId: doc.id, data: encryptBytes(data) });
   }
 
-  await put(s.womenRecords, [
-    { kind: "Citologia (Papanicolau)", title: encryptText("Citologia (exemplo)"), date: addMonths(now, -10), place: "USF Exemplo", result: encryptText("Texto de relatório fictício.") },
-    { kind: "Ecografia ginecológica", title: encryptText("Ecografia pélvica (exemplo)"), date: addMonths(now, -5), place: "Clínica Exemplo" },
-    { kind: "Contraceção", title: encryptText("Preservativo (exemplo)"), date: addMonths(now, -30) },
-  ]);
-  // Never mix invented periods with real ones.
-  if (!(await cycleData(db, userId)).periods.length) {
-    // Six complete cycles; the current one started nine days ago.
-    const starts = [-180, -151, -123, -93, -65, -37, -9];
-    for (const [i, n] of starts.entries()) await savePeriod(db, userId, { start: d(n), end: d(n + 4 + (i % 2)) });
-    for (const n of [...starts.slice(-3).flatMap((x) => [x, x + 1, x + 2]), -30, -20, -16, -4, -2, -1]) {
-      const bleeding = starts.some((x) => n >= x && n < x + 3);
-      await saveDay(db, userId, {
-        date: d(n), flow: bleeding ? (n % 2 ? "moderado" : "leve") : "", pain: bleeding ? 2 : "",
-        mood: 3 + (Math.abs(n) % 3) - 1, energy: bleeding ? 2 : 4, sleep: 3 + (Math.abs(n) % 2),
-        symptoms: bleeding ? ["colicas", "inchaco"] : n % 4 === 0 ? ["cabeca"] : ["acne"],
-      });
+  if (!male) {
+    await put(s.womenRecords, [
+      { kind: "Citologia (Papanicolau)", title: encryptText("Citologia (exemplo)"), date: addMonths(now, -10), place: "USF Exemplo", result: encryptText("Texto de relatório fictício.") },
+      { kind: "Ecografia ginecológica", title: encryptText("Ecografia pélvica (exemplo)"), date: addMonths(now, -5), place: "Clínica Exemplo" },
+      { kind: "Contraceção", title: encryptText("Preservativo (exemplo)"), date: addMonths(now, -30) },
+    ]);
+    // Never mix invented periods with real ones.
+    if (!(await cycleData(db, userId)).periods.length) {
+      // Six complete cycles; the current one started nine days ago.
+      const starts = [-180, -151, -123, -93, -65, -37, -9];
+      for (const [i, n] of starts.entries()) await savePeriod(db, userId, { start: d(n), end: d(n + 4 + (i % 2)) });
+      for (const n of [...starts.slice(-3).flatMap((x) => [x, x + 1, x + 2]), -30, -20, -16, -4, -2, -1]) {
+        const bleeding = starts.some((x) => n >= x && n < x + 3);
+        await saveDay(db, userId, {
+          date: d(n), flow: bleeding ? (n % 2 ? "moderado" : "leve") : "", pain: bleeding ? 2 : "",
+          mood: 3 + (Math.abs(n) % 3) - 1, energy: bleeding ? 2 : 4, sleep: 3 + (Math.abs(n) % 2),
+          symptoms: bleeding ? ["colicas", "inchaco"] : n % 4 === 0 ? ["cabeca"] : ["acne"],
+        });
+      }
+      await db.update(s.cycleEntries).set({ demo: true }).where(eq(s.cycleEntries.userId, userId));
     }
-    await db.update(s.cycleEntries).set({ demo: true }).where(eq(s.cycleEntries.userId, userId));
+    const [profile] = await db.select().from(s.profiles).where(eq(s.profiles.userId, userId));
+    await db.update(s.profiles).set({ settings: { ...profile!.settings, cycleEnabled: true, cycleInAgenda: true } }).where(eq(s.profiles.userId, userId));
   }
-  const [profile] = await db.select().from(s.profiles).where(eq(s.profiles.userId, userId));
-  await db.update(s.profiles).set({ settings: { ...profile!.settings, cycleEnabled: true, cycleInAgenda: true } }).where(eq(s.profiles.userId, userId));
 
   const habits = await db.select().from(s.habits).where(eq(s.habits.userId, userId));
   const logs = habits.flatMap((h, k) => Array.from({ length: 14 }, (_, i) => ({

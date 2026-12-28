@@ -28,6 +28,32 @@
   --bg: #fdf8e8; --side: #f9f0d3; --card: #fffdf6; --line: #efe4bd; --muted: #736a4e;
   --sage: #cfae4e; --sage-deep: #806217; --sage-soft: #f7ecc4;
 }
+:root[data-theme="azul"], :root:has(input[name="sex"][value="masculino"]:checked) {
+  --bg: #f2f6fc; --side: #e5edf9; --card: #fbfdff; --line: #dbe5f3; --muted: #5f6b7c;
+  --sage: #7d9fd1; --sage-deep: #35609c; --sage-soft: #dfe9f8; --gold: #5b83b8; --gold-soft: #e0eaf8; --gold-deep: #2f558c;
+  --rose: #9fb0c6; --rose-soft: #dfe9f8;
+}
+:root[data-theme="marinho"] {
+  --bg: #eff1f7; --side: #e1e5f0; --card: #fbfbfe; --line: #d6dbe9; --muted: #5c6275;
+  --sage: #6b7db0; --sage-deep: #243a6b; --sage-soft: #dde2f0; --gold: #8a7440; --gold-soft: #efe8d6; --gold-deep: #243a6b;
+  --rose: #9fb0c6; --rose-soft: #dde2f0;
+}
+:root[data-theme="petroleo"] {
+  --bg: #eff6f6; --side: #e0eeee; --card: #fbfefe; --line: #d5e6e6; --muted: #57696b;
+  --sage: #5e9ea3; --sage-deep: #1f6369; --sage-soft: #d8ecec; --gold: #4a8c91; --gold-soft: #dcefef; --gold-deep: #1c5a60;
+  --rose: #9fb0c6; --rose-soft: #d8ecec;
+}
+:root[data-theme="grafite"] {
+  --bg: #f3f4f5; --side: #e8eaec; --card: #fcfdfd; --line: #dcdfe3; --muted: #62676e;
+  --sage: #8b95a1; --sage-deep: #414b57; --sage-soft: #e3e6ea; --gold: #7a838e; --gold-soft: #e6e9ed; --gold-deep: #3a434e;
+  --rose: #9fb0c6; --rose-soft: #e3e6ea;
+}
+:root[data-theme="noite"] {
+  --bg: #111826; --side: #152033; --card: #19243a; --ink: #e8eef8; --muted: #9fadc4; --line: #2a3854;
+  --sage: #8fb0e4; --sage-deep: #3f6cb0; --sage-soft: #223150; --rose: #8ea3c4; --rose-soft: #243251; --rose-deep: #f0a9a9;
+  --gold: #8fb0e4; --gold-soft: #223150; --gold-deep: #abc6f0; --blue-soft: #223150; --blue-deep: #abc6f0; --lilac-soft: #2a2f4f; --lilac-deep: #c2c6f2; --danger: #e8948a;
+  --cycle: #c4707f; --cycle-soft: #46303a; --calm: #8fb08b; --calm-soft: #303d2d; --ivory: #19243a;
+}
 :root[data-theme="escuro"] {
     --bg: #1d1a17; --side: #221e1b; --card: #27231f; --ink: #f0eae3; --muted: #b0a79d; --line: #3d362f;
     --sage: #9bb198; --sage-deep: #66794f; --sage-soft: #323a2b; --rose: #d69a9a; --rose-soft: #40302e; --rose-deep: #eeadad;

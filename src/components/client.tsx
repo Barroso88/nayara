@@ -295,10 +295,12 @@ const THEMES = [
   ["claro", "Claro", "#fbf4ee", "#5b7050"], ["rosa", "Rosa", "#fdf3f4", "#9c5568"], ["verde", "Verde", "#f3f7f0", "#4c7052"],
   ["bege", "Bege", "#f7f1e8", "#7d654c"], ["amarelo", "Amarelo", "#fdf8e8", "#806217"], ["escuro", "Escuro", "#1d1a17", "#9bb198"],
   ["sistema", "Sistema", "linear-gradient(90deg,#fbf4ee 50%,#1d1a17 50%)", "#879b72"],
+  ["azul", "Azul", "#f2f6fc", "#35609c"], ["marinho", "Marinho", "#eff1f7", "#243a6b"], ["petroleo", "Petróleo", "#eff6f6", "#1f6369"],
+  ["grafite", "Grafite", "#f3f4f5", "#414b57"], ["noite", "Noite", "#111826", "#8fb0e4"],
 ] as const;
 
 /** Theme swatches: the colour changes on the tap itself. */
-export function ThemePicker({ value }: { value: string }) {
+export function ThemePicker({ value, offered }: { value: string; offered: readonly string[] }) {
   const [theme, setTheme] = useState(value);
   const [, start] = useTransition();
   const done = useResult();
@@ -311,7 +313,7 @@ export function ThemePicker({ value }: { value: string }) {
     <fieldset className="col-span-full">
       <legend className="label">Tema (muda ao tocar)</legend>
       <div className="grid grid-cols-4 gap-2">
-        {THEMES.map(([key, label, bg, accent]) => (
+        {THEMES.filter(([key]) => offered.includes(key)).map(([key, label, bg, accent]) => (
           <label key={key} className={`flex cursor-pointer flex-col items-center gap-1.5 rounded-xl border p-2 text-xs has-[:focus-visible]:outline-2 ${theme === key ? "border-sage-deep font-bold" : "border-line"}`}>
             <input type="radio" name="theme" value={key} checked={theme === key} onChange={() => pick(key)} className="sr-only" />
             <span aria-hidden className="grid size-9 place-items-center rounded-full border border-line" style={{ background: bg }}>

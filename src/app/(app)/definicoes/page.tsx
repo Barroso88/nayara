@@ -5,6 +5,7 @@ import { credentialsAction, deleteAccountAction, demoAction, passkeyRemoveAction
 import { ActionButton, ActionForm, PasskeyActivate, ThemePicker } from "@/components/client";
 import { Card, PageHeader } from "@/components/ui";
 import { auditLogs, passkeys, sessions } from "@/db/schema";
+import { COMMON_THEMES, FEMALE_THEMES, MALE_THEMES } from "@/lib/format";
 import { REMINDER_TYPES } from "@/lib/reminders";
 import { requireUser } from "@/lib/session";
 
@@ -17,6 +18,11 @@ export default async function SettingsPage() {
     db.select().from(auditLogs).where(eq(auditLogs.userId, user.id)).orderBy(desc(auditLogs.createdAt)).limit(30),
     db.select().from(passkeys).where(eq(passkeys.userId, user.id)).orderBy(desc(passkeys.createdAt)),
   ]);
+  const offeredThemes = [
+    ...(profile.sex !== "masculino" ? FEMALE_THEMES : []),
+    ...(profile.sex !== "feminino" ? MALE_THEMES : []),
+    ...COMMON_THEMES,
+  ];
   const muted = new Set(settings.mutedReminders ?? []);
   const input = (name: string, label: string, type: string, value?: string, extra: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
     <div>
@@ -42,6 +48,7 @@ export default async function SettingsPage() {
           {profile.photo && <img src={`/api/ficheiros/foto?v=${profile.updatedAt.getTime()}`} alt="A tua fotografia" className="mb-3 size-20 rounded-full object-cover" />}
           <ActionForm action={profileAction} className="grid gap-3">
             {input("name", "Nome", "text", user.name)}
+            {choose("sex", "Sexo", profile.sex ?? "", [["", "Por indicar"], ["feminino", "Feminino"], ["masculino", "Masculino"]])}
             {input("birthDate", "Data de nascimento", "date", profile.birthDate ?? "")}
             {input("phone", "Telefone", "tel", profile.phone ?? "")}
             {input("photo", "Fotografia (até 10 MB)", "file", undefined, { accept: "image/png,image/jpeg,image/webp" })}
@@ -51,7 +58,7 @@ export default async function SettingsPage() {
 
         <Card title="Preferências">
           <ActionForm action={settingsAction} className="grid gap-3 sm:grid-cols-2">
-            <ThemePicker value={settings.theme ?? "claro"} />
+            <ThemePicker key={settings.theme} value={settings.theme ?? "claro"} offered={offeredThemes} />
             {choose("dateFormat", "Formato de data", settings.dateFormat ?? "longo", [["longo", "27 dez. 2026"], ["curto", "27/12/2026"], ["iso", "2026-12-27"]])}
             {choose("weightUnit", "Peso", settings.weightUnit ?? "kg", [["kg", "Quilogramas"], ["lb", "Libras"]])}
             {choose("temperatureUnit", "Temperatura", settings.temperatureUnit ?? "C", [["C", "Celsius"], ["F", "Fahrenheit"]])}

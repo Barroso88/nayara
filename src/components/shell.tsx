@@ -40,7 +40,7 @@ function Brand({ name, className = "" }: { name: string; className?: string }) {
   );
 }
 
-export function Shell({ name, reminders, photo, children }: { name: string; reminders: number; photo: string | null; children: React.ReactNode }) {
+export function Shell({ name, reminders, photo, male, children }: { name: string; reminders: number; photo: string | null; male: boolean; children: React.ReactNode }) {
   const path = usePathname();
   const [sheet, setSheet] = useState<"menu" | "novo" | null>(null);
   const under = (href: string) => path === href || path.startsWith(`${href}/`);
@@ -50,7 +50,7 @@ export function Shell({ name, reminders, photo, children }: { name: string; remi
     <>
       <Brand name={name} className="mb-5 flex-col" />
       <nav aria-label="Principal" className="flex-1 space-y-1 overflow-y-auto">
-        {NAV.map(([href, label, Icon, also]) => {
+        {NAV.filter(([href]) => !(male && href === "/ciclo")).map(([href, label, Icon, also]) => {
           const active = under(href) || also.some(under);
           return (
             <Link key={href} href={href} onClick={close} aria-current={active ? "page" : undefined}

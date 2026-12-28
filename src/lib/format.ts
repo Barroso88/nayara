@@ -1,6 +1,11 @@
 import type { Settings } from "@/db/schema";
 
 /** Shown before anyone is signed in; inside the app the person's own name is the brand. */
+export const MALE_THEMES = ["azul", "marinho", "petroleo", "grafite", "noite"] as const;
+export const FEMALE_THEMES = ["claro", "rosa", "verde", "bege", "amarelo"] as const;
+/** Themes that suit anyone and are always offered. */
+export const COMMON_THEMES = ["escuro", "sistema"] as const;
+
 export const APP_NAME = "A Minha Vida";
 export const firstName = (name: string) => name.trim().split(/\s+/)[0] || APP_NAME;
 

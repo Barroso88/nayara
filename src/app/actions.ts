@@ -12,7 +12,7 @@ import * as auth from "@/lib/auth";
 import { importData } from "@/lib/backup";
 import { loadDemo, removeDemo } from "@/lib/demo";
 import { cycleData, deleteAllCycleData, deleteEntry, saveDay, savePeriod } from "@/lib/cycle";
-import { addDays, fmtDate, today } from "@/lib/format";
+import { addDays, COMMON_THEMES, FEMALE_THEMES, fmtDate, MALE_THEMES, today } from "@/lib/format";
 import * as passkey from "@/lib/passkeys";
 import type { AuthenticationResponseJSON, RegistrationResponseJSON } from "@simplewebauthn/server";
 import { deleteRecord, getRecord, listRecords, logDose, saveRecord, setHabitValue, sniff, TABLES, UserError, type ResourceKey } from "@/lib/records";
@@ -124,8 +124,15 @@ export async function registerAction(_: Result | null, form: FormData): Promise<
     const db = await getDb();
     await auth.rateLimit(db, "register", 10, 15);
     const photo = await readPhoto(form); // checked first, so a bad file creates no account
+    const about = z.object({
+      sex: z.enum(["feminino", "masculino"], "Indica o sexo."),
+      birthDate: z.iso.date("Indica a data de nascimento.").refine((v) => v >= "1900-01-01" && v <= today(), "A data de nascimento não é válida."),
+    }).safeParse({ sex: str(form, "sex"), birthDate: str(form, "birthDate") });
+    if (!about.success) throw new UserError(about.error.issues[0]!.message);
     const user = await auth.register(db, { name: str(form, "name"), email: str(form, "email"), password: str(form, "password") });
-    if (photo) await db.update(s.profiles).set(photo).where(eq(s.profiles.userId, user.id));
+    const theme = about.data.sex === "masculino" ? "azul" : "claro";
+    await db.update(s.profiles).set({ ...about.data, ...photo, settings: { theme } }).where(eq(s.profiles.userId, user.id));
+    await rememberTheme(theme);
     if (form.get("demo") === "on") await loadDemo(db, user.id);
     await startSession(user.id);
     return { message: "Conta criada", to: "/dashboard" };
@@ -141,8 +148,9 @@ export async function logoutAction() {
 
 export async function saveAction(key: string, id: string | null, link: { type: string; id: string } | null, _: Result | null, form: FormData): Promise<Result> {
   return run(async () => {
-    const { db, user, settings } = await requireUser();
+    const { db, user, settings, profile } = await requireUser();
     const k = resourceKey(key);
+    if ((k === "gravidez" || k === "feminina") && profile.sex === "masculino") throw new UserError("Este registo não está disponível nesta conta.");
     if (k === "gravidez" && !settings.cyclePregnancy) throw new UserError("Ativa primeiro o registo de gravidez em Ciclo & Saúde Feminina.");
     const file = form.get("file");
     const upload = file instanceof File && file.size > 0 ? { name: file.name, data: Buffer.from(await file.arrayBuffer()) } : undefined;
@@ -227,6 +235,7 @@ export async function reminderAction(key: string, how: "done" | "day" | "week"):
 const text = z.string().trim().max(300).transform((v) => v || null);
 const profileSchema = z.object({
   birthDate: z.union([z.literal(""), z.iso.date()]).transform((v) => v || null),
+  sex: z.enum(["", "feminino", "masculino"]).transform((v) => v || null),
   phone: text, bloodType: text, emergencyName: text, emergencyPhone: text,
   familyDoctor: text, healthCenter: text, insurer: text, insuranceNumber: text,
   notes: z.string().trim().max(5000).transform((v) => v || null),
@@ -234,12 +243,18 @@ const profileSchema = z.object({
 
 export async function profileAction(_: Result | null, form: FormData): Promise<Result> {
   return run(async () => {
-    const { db, user } = await requireUser();
+    const { db, user, settings } = await requireUser();
     const parsed = profileSchema.safeParse(Object.fromEntries([...form.entries()].filter(([, v]) => typeof v === "string")));
     if (!parsed.success) throw new UserError("Há um campo inválido.");
     const patch: Partial<typeof s.profiles.$inferInsert> = { ...parsed.data, updatedAt: new Date() };
     if (form.get("removePhoto") === "on") Object.assign(patch, { photo: null, photoType: null });
     Object.assign(patch, await readPhoto(form)); // a newly chosen file wins
+    const hidden: readonly string[] = patch.sex === "masculino" ? FEMALE_THEMES : patch.sex === "feminino" ? MALE_THEMES : [];
+    if (hidden.includes(settings.theme ?? "claro")) {
+      const theme = patch.sex === "masculino" ? "azul" : "claro";
+      patch.settings = { ...settings, theme };
+      await rememberTheme(theme);
+    }
     const name = str(form, "name").trim().slice(0, 80);
     if (name) await db.update(s.users).set({ name }).where(eq(s.users.id, user.id));
     await db.update(s.profiles).set(patch).where(eq(s.profiles.userId, user.id));
@@ -249,7 +264,7 @@ export async function profileAction(_: Result | null, form: FormData): Promise<R
 }
 
 const settingsSchema = z.object({
-  theme: z.enum(["claro", "rosa", "verde", "bege", "amarelo", "escuro", "sistema"]),
+  theme: z.enum([...FEMALE_THEMES, ...MALE_THEMES, ...COMMON_THEMES]),
   dateFormat: z.enum(["longo", "curto", "iso"]),
   weightUnit: z.enum(["kg", "lb"]),
   temperatureUnit: z.enum(["C", "F"]),
@@ -374,6 +389,7 @@ async function cycleUser() {
 export async function cycleSettingsAction(_: Result | null, form: FormData): Promise<Result> {
   return run(async () => {
     const on = (name: string) => form.get(name) === "on";
+    if ((await requireUser()).profile.sex === "masculino") throw new UserError("O ciclo não está disponível nesta conta.");
     await patchSettings({ cycleEnabled: on("cycleEnabled"), cyclePregnancy: on("cyclePregnancy"), cycleInAgenda: on("cycleInAgenda") });
     return { message: "Preferências do ciclo guardadas" };
   });

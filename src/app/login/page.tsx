@@ -6,7 +6,7 @@ import { ActionForm, PasskeyLogin } from "@/components/client";
 import { getDb } from "@/db";
 import { passkeys, users } from "@/db/schema";
 import { registrationOpen } from "@/lib/auth";
-import { APP_NAME } from "@/lib/format";
+import { APP_NAME, today } from "@/lib/format";
 import { currentUser } from "@/lib/session";
 
 export const metadata = { title: "Entrar" };
@@ -33,6 +33,17 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
         {creating ? (
           <ActionForm key="registo" action={registerAction} submit="Criar a minha conta" className="card grid gap-4">
             {input("name", "Como te chamas?", "text", { autoComplete: "name" })}
+            <fieldset>
+              <legend className="label">Sexo</legend>
+              <div className="grid grid-cols-2 gap-2">
+                {[["feminino", "Feminino"], ["masculino", "Masculino"]].map(([value, label]) => (
+                  <label key={value} className="input flex cursor-pointer items-center justify-center gap-2 has-checked:border-sage-deep">
+                    <input type="radio" name="sex" value={value} required className="accent-[var(--sage-deep)]" />{label}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            {input("birthDate", "Data de nascimento", "date", { autoComplete: "bday", min: "1900-01-01", max: today() })}
             {input("email", "Email", "email", { autoComplete: "email" })}
             {input("password", "Palavra-passe (mínimo 10 caracteres)", "password", { autoComplete: "new-password", minLength: 10 })}
             {input("photo", "Fotografia de perfil (opcional, até 10 MB)", "file", { required: false, accept: "image/png,image/jpeg,image/webp" })}

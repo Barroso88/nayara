@@ -20,5 +20,7 @@ export const requireUser = cache(async () => {
   if (!user) redirect("/login");
   const db = await getDb();
   const [profile] = await db.select().from(profiles).where(eq(profiles.userId, user.id));
-  return { db, user, profile: profile!, settings: profile!.settings };
+  // Male accounts have no cycle module anywhere, whatever was saved before.
+  const settings = profile!.sex === "masculino" ? { ...profile!.settings, cycleEnabled: false, cyclePregnancy: false, cycleInAgenda: false } : profile!.settings;
+  return { db, user, profile: profile!, settings };
 });

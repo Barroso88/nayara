@@ -1,4 +1,5 @@
 import { boolean, customType, date, index, integer, jsonb, pgTable, real, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import type { COMMON_THEMES, FEMALE_THEMES, MALE_THEMES } from "../lib/format";
 
 const bytea = customType<{ data: Buffer }>({
   dataType: () => "bytea",
@@ -70,7 +71,7 @@ export const auditLogs = pgTable("audit_logs", {
 });
 
 export type Settings = {
-  theme?: "claro" | "rosa" | "verde" | "bege" | "amarelo" | "escuro" | "sistema";
+  theme?: (typeof FEMALE_THEMES | typeof MALE_THEMES | typeof COMMON_THEMES)[number];
   dateFormat?: "longo" | "curto" | "iso";
   weightUnit?: "kg" | "lb";
   temperatureUnit?: "C" | "F";
@@ -88,6 +89,7 @@ export type Settings = {
 export const profiles = pgTable("profiles", {
   userId: uuid("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
   birthDate: day("birth_date"),
+  sex: text("sex"), // "feminino" | "masculino"
   phone: text("phone"),
   bloodType: text("blood_type"),
   emergencyName: text("emergency_name"),

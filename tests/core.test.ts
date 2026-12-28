@@ -399,3 +399,18 @@ describe("face id", () => {
     await expect(passkeyLogin(db, phone.get(await challenge(), site.rpId, site.origin), site)).rejects.toThrow("Face ID");
   });
 });
+
+describe("conta masculina", () => {
+  it("recebe dados de demonstração sem registos femininos nem ciclo", async () => {
+    process.env.ALLOW_REGISTRATION = "true";
+    const { id } = await register(db, { name: "Rui Teste", email: "rui@example.test", password: "palavra-passe-5" });
+    await db.update(s.profiles).set({ sex: "masculino" }).where(eq(s.profiles.userId, id));
+    await loadDemo(db, id);
+    expect(await listRecords(db, id, "feminina")).toHaveLength(0);
+    expect((await cycleData(db, id)).periods).toHaveLength(0);
+    const [profile] = await db.select().from(s.profiles).where(eq(s.profiles.userId, id));
+    expect(profile!.settings.cycleEnabled).toBeUndefined();
+    const consultas = await listRecords(db, id, "consultas");
+    expect(consultas.map((c) => c.specialty)).not.toContain("Ginecologia");
+  });
+});

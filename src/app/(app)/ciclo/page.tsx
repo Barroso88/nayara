@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, Download, Lock, Pencil, Trash2 } from "lucide-react";
 import { cycleSettingsAction, dayLogAction, deleteCycleDataAction, deleteCycleEntryAction, markPeriodAction, periodAction } from "@/app/actions";
@@ -40,7 +41,8 @@ function Choice({ name, legend, options, value }: { name: string; legend: string
 }
 
 export default async function Cycle({ searchParams }: { searchParams: Promise<{ sep?: string; mes?: string; dia?: string }> }) {
-  const { db, user, settings } = await requireUser();
+  const { db, user, settings, profile } = await requireUser();
+  if (profile.sex === "masculino") redirect("/dashboard");
   const p = await searchParams;
   const now = today();
 

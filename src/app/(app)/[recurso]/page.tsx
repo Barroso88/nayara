@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
 import { MoreVertical, Stethoscope, Smile, TestTube } from "lucide-react";
 import { Bubble } from "@/components/art";
@@ -24,7 +24,8 @@ export default async function List({ params, searchParams }: {
   const key = (await params).recurso;
   if (!Object.hasOwn(RESOURCES, key)) notFound();
   const r: Resource = RESOURCES[key]!;
-  const { db, user, settings } = await requireUser();
+  const { db, user, settings, profile } = await requireUser();
+  if ((key === "feminina" || key === "gravidez") && profile.sex === "masculino") redirect("/dashboard");
   const p = await searchParams;
   const rows: AnyRow[] = await listRecords(db, user.id, key as ResourceKey);
   const field = (name: string) => r.fields.find((f) => f.name === name)!;
