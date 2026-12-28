@@ -27,8 +27,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const male = await isMale();
   return (
     <html lang="pt-PT" data-theme={theme} data-male={male}>
-      {/* By hand, to send the session cookie: the manifest carries the name of who is signed in. */}
-      <head><link rel="manifest" href="/manifest.webmanifest" crossOrigin="use-credentials" /></head>
+      {/* By hand, to send the session cookie. The address changes with the account so Android reads it again after signing in. */}
+      <head><link rel="manifest" href={`/manifest.webmanifest?v=${male ? "m" : "f"}`} crossOrigin="use-credentials" /></head>
       <body>
         {children}
         <Toaster />
