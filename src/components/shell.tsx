@@ -36,7 +36,7 @@ function Brand({ name, male, className = "" }: { name: string; male: boolean; cl
   return (
     <Link href="/dashboard" className={`flex min-w-0 items-center text-gold-deep ${className}`}>
       <Symbol className="h-7 w-11" />
-      <span className="max-w-full truncate font-serif text-2xl uppercase tracking-[0.12em]">{firstName(name)}</span>
+      <span className="brand max-w-full truncate font-serif text-2xl uppercase tracking-[0.12em]">{firstName(name)}</span>
     </Link>
   );
 }
@@ -62,7 +62,7 @@ export function Shell({ name, reminders, photo, male, children }: { name: string
         })}
       </nav>
       <div className="mt-3 rounded-2xl bg-card p-3 text-sm">
-        <p className="flex items-center gap-1.5 font-semibold">Cuida de ti <Heart size={14} className="text-rose-deep" /></p>
+        <p className="flex items-center gap-1.5 font-semibold">Cuida de ti <Heart size={14} className="only-f text-rose-deep" /><Mountain className="only-m h-4 w-6 text-sage-deep" /></p>
         <p className="text-muted">Todos os dias</p>
       </div>
       <form action={logoutAction} className="mt-2"><button className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm text-muted hover:bg-card"><LogOut size={15} /> Terminar sessão</button></form>

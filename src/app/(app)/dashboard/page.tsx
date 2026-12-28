@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { ArrowDown, ArrowRight, ArrowUp, CalendarDays, Droplet, Dumbbell, Eye, EyeOff, FileText, Footprints, Heart, Lightbulb, Moon, Pill, SlidersHorizontal, Smile, Stethoscope, Syringe, TestTube } from "lucide-react";
 import { demoAction, widgetsAction } from "@/app/actions";
 import { ActionButton } from "@/components/client";
-import { Blossom, Bubble, Leaves, Ring, Sparkline, type Tint } from "@/components/art";
+import { Blossom, Bubble, Leaves, Range, Ring, Sparkline, type Tint } from "@/components/art";
 import { Card, Empty, Row } from "@/components/ui";
 import { habitLogs } from "@/db/schema";
 import { analyze, cycleData, SYMPTOMS } from "@/lib/cycle";
@@ -156,7 +156,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         <Link href="/bem-estar" className="relative mt-4 flex items-center gap-3 overflow-hidden rounded-2xl bg-gold-soft p-3">
           <Lightbulb size={20} className="shrink-0 text-gold" />
           <span className="relative z-10 text-xs"><strong className="block text-sm">Cada dia conta</strong>Regista como te sentes hoje.</span>
-          <Leaves className="absolute -bottom-1 right-0 h-16 text-sage opacity-70" />
+          <Leaves className="only-f absolute -bottom-1 right-0 h-16 text-sage opacity-70" />
+          <Range className="only-m absolute bottom-0 right-0 h-14 w-28" />
         </Link>
       </Card>
     ),
@@ -204,10 +205,11 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   return (
     <>
       <section className="rise relative -mx-4 mb-4 overflow-hidden bg-gradient-to-r from-bg via-side to-rose-soft px-4 py-5 sm:mx-0 sm:rounded-3xl sm:px-6 sm:py-7">
-        <Blossom className="pointer-events-none absolute inset-y-0 right-0 h-full w-1/2 opacity-60 sm:w-3/5 sm:opacity-100" />
-        <p className="pointer-events-none absolute left-[46%] top-1/2 hidden -translate-y-1/2 -rotate-6 text-center font-script text-2xl leading-tight xl:block">Pequenos cuidados,<br />grandes diferenças. ♡</p>
+        <Range className="only-m pointer-events-none absolute inset-y-0 right-0 h-full w-1/2 sm:w-3/5" />
+        <Blossom className="only-f pointer-events-none absolute inset-y-0 right-0 h-full w-1/2 opacity-60 sm:w-3/5 sm:opacity-100" />
+        <p className="only-f pointer-events-none absolute left-[46%] top-1/2 hidden -translate-y-1/2 -rotate-6 text-center font-script text-2xl leading-tight xl:block">Pequenos cuidados,<br />grandes diferenças. ♡</p>
         <div className="relative">
-          <h1 className="text-2xl sm:text-3xl">{greeting}, {user.name.split(" ")[0]}! <span aria-hidden>🌸</span></h1>
+          <h1 className="text-2xl sm:text-3xl">{greeting}, {user.name.split(" ")[0]}! <span className="only-f" aria-hidden>🌸</span></h1>
           <p className="mt-1 text-sm sm:text-lg">Vamos organizar o teu dia.</p>
           <p className="mt-4 flex items-center gap-2 text-sm font-medium first-letter:uppercase"><CalendarDays size={17} /><span className="first-letter:uppercase">{fmtLongDay(now)} de {now.slice(0, 4)}</span></p>
         </div>

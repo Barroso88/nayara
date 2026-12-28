@@ -20,6 +20,18 @@ export function Mountain({ className = "" }: { className?: string }) {
   );
 }
 
+/** Layered peaks, the male counterpart of the blossom and the leaves. */
+export function Range({ className = "" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 320 180" preserveAspectRatio="xMaxYMax slice" className={className} fill="var(--sage-deep)" aria-hidden>
+      <circle cx="262" cy="46" r="17" opacity="0.22" />
+      <path d="M40 180 132 82l34 34 52-68 102 112v20Z" opacity="0.16" />
+      <path d="M0 180 96 122l40 26 66-60 50 46 28-18 40 36v28Z" opacity="0.3" />
+      <path d="M90 180l96-44 38 20 46-30 50 28v26Z" opacity="0.55" />
+    </svg>
+  );
+}
+
 function Flower({ x, y, r, turn = 0 }: { x: number; y: number; r: number; turn?: number }) {
   return (
     <g transform={`translate(${x} ${y}) rotate(${turn}) scale(${r / 40})`}>

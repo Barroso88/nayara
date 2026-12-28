@@ -2,7 +2,7 @@ import Link from "next/link";
 import { profileAction } from "@/app/actions";
 import { ActionForm } from "@/components/client";
 import { Heart, Ruler, Scale } from "lucide-react";
-import { Bubble, Leaves, Sparkline, type Tint } from "@/components/art";
+import { Bubble, Leaves, Range, Sparkline, type Tint } from "@/components/art";
 import { TrendChart } from "@/components/charts";
 import { Card, Empty, Fact, NewButton, PageHeader, Row, Tabs } from "@/components/ui";
 import { bmi, fmtDate, fmtMeasure, fmtNumber, today, unitFor } from "@/lib/format";
@@ -82,7 +82,8 @@ export default async function Health({ searchParams }: { searchParams: Promise<{
       <div className="relative flex items-center gap-3 overflow-hidden rounded-2xl bg-gold-soft p-4 text-sm">
         <Heart size={20} className="shrink-0 text-gold" />
         <span className="relative z-10 max-w-[75%]">Acompanhamento pessoal. A leitura destes valores cabe a um profissional de saúde.</span>
-        <Leaves className="absolute -bottom-2 right-2 h-20 text-sage opacity-70" />
+        <Leaves className="only-f absolute -bottom-2 right-2 h-20 text-sage opacity-70" />
+        <Range className="only-m absolute bottom-0 right-0 h-16 w-32" />
       </div>
     </div>
   );

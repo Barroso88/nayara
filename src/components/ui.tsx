@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Plus, Flower2 } from "lucide-react";
+import { Mountain } from "./art";
 
 export function PageHeader({ title, intro, children }: { title: string; intro?: string; children?: React.ReactNode }) {
   return (
@@ -32,7 +33,7 @@ export function Card({ title, href, linkLabel = "Ver tudo", className = "", chil
 export function Empty({ text, href, label }: { text: string; href?: string; label?: string }) {
   return (
     <div className="flex flex-col items-center gap-3 py-8 text-center">
-      <span className="rounded-full bg-rose-soft p-3"><Flower2 size={20} className="text-muted" /></span>
+      <span className="rounded-full bg-rose-soft p-3"><Flower2 size={20} className="only-f text-muted" /><Mountain className="only-m h-5 w-7 text-muted" /></span>
       <p className="max-w-xs text-sm text-muted">{text}</p>
       {href && <NewButton href={href} label={label ?? "Adicionar"} />}
     </div>

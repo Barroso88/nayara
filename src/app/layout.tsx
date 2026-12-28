@@ -24,8 +24,9 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const theme = (await cookies()).get("tema")?.value ?? "claro";
+  const male = await isMale();
   return (
-    <html lang="pt-PT" data-theme={theme}>
+    <html lang="pt-PT" data-theme={theme} data-male={male}>
       {/* By hand, to send the session cookie: the manifest carries the name of who is signed in. */}
       <head><link rel="manifest" href="/manifest.webmanifest" crossOrigin="use-credentials" /></head>
       <body>

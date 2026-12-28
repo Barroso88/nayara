@@ -141,3 +141,8 @@ dialog::backdrop { background: rgb(30 32 28 / 0.35); backdrop-filter: blur(2px);
 main[data-male="true"] .symbol-m, main:has(input[name="sex"][value="masculino"]:checked) .symbol-m { display: block; }
 main:has(input[name="sex"][value="feminino"]:checked) .symbol-f { display: block; }
 main:has(input[name="sex"][value="feminino"]:checked) .symbol-m { display: none; }
+
+/* Male accounts: no flowers, and a plainer, sturdier type. */
+html:not([data-male="true"]) .only-m, html[data-male="true"] .only-f { display: none; }
+html[data-male="true"] :is(h1, h2, .font-serif) { font-family: var(--font-sans); letter-spacing: -0.02em; }
+html[data-male="true"] .brand { text-transform: none; letter-spacing: -0.02em; font-weight: 700; }
