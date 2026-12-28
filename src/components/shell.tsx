@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Activity, Bell, CalendarDays, ClipboardPlus, FileText, ShieldCheck, Flower2, Heart, HeartPulse, Home, LayoutDashboard, LogOut, MoreHorizontal, Pill, Plus, Settings, Syringe, UserRound, Users, X } from "lucide-react";
 import { logoutAction } from "@/app/actions";
-import { Lotus } from "./art";
+import { Lotus, Mountain } from "./art";
 import { GlobalSearch } from "./client";
 import { firstName } from "@/lib/format";
 
@@ -31,10 +31,11 @@ const ADD = [
   ["/medicacao/novo", "Medicamento"], ["/tarefas/novo", "Tarefa"], ["/documentos/novo", "Documento"],
 ] as const;
 
-function Brand({ name, className = "" }: { name: string; className?: string }) {
+function Brand({ name, male, className = "" }: { name: string; male: boolean; className?: string }) {
+  const Symbol = male ? Mountain : Lotus;
   return (
     <Link href="/dashboard" className={`flex min-w-0 items-center text-gold-deep ${className}`}>
-      <Lotus className="h-7 w-11" />
+      <Symbol className="h-7 w-11" />
       <span className="max-w-full truncate font-serif text-2xl uppercase tracking-[0.12em]">{firstName(name)}</span>
     </Link>
   );
@@ -48,7 +49,7 @@ export function Shell({ name, reminders, photo, male, children }: { name: string
 
   const nav = (
     <>
-      <Brand name={name} className="mb-5 flex-col" />
+      <Brand male={male} name={name} className="mb-5 flex-col" />
       <nav aria-label="Principal" className="flex-1 space-y-1 overflow-y-auto">
         {NAV.filter(([href]) => !(male && href === "/ciclo")).map(([href, label, Icon, also]) => {
           const active = under(href) || also.some(under);
@@ -88,7 +89,7 @@ export function Shell({ name, reminders, photo, male, children }: { name: string
       <header className="mx-auto flex max-w-6xl items-center gap-2 px-4 pt-3 sm:px-8 lg:pt-6">
         <div className="hidden w-full max-w-md lg:block"><GlobalSearch /></div>
         <div className="lg:hidden"><GlobalSearch compact /></div>
-        <Brand name={name} className="mx-auto gap-2 lg:hidden" />
+        <Brand male={male} name={name} className="mx-auto gap-2 lg:hidden" />
         <div className="flex items-center gap-3 lg:ml-auto">
           {bell}
           <Link href="/definicoes" aria-label={`Perfil de ${name}`} className="grid size-9 shrink-0 place-items-center overflow-hidden rounded-full bg-rose-soft text-rose-deep lg:size-11">

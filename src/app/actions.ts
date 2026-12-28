@@ -18,7 +18,7 @@ import type { AuthenticationResponseJSON, RegistrationResponseJSON } from "@simp
 import { deleteRecord, getRecord, listRecords, logDose, saveRecord, setHabitValue, sniff, TABLES, UserError, type ResourceKey } from "@/lib/records";
 import { REMINDER_TYPES, setReminderState } from "@/lib/reminders";
 import { optionLabel, RESOURCES } from "@/lib/resources";
-import { requireUser, SESSION_COOKIE } from "@/lib/session";
+import { requireUser, SESSION_COOKIE, SEX_COOKIE } from "@/lib/session";
 
 export type Result = { ok: boolean; message: string; to?: string };
 
@@ -41,8 +41,12 @@ const resourceKey = (k: string): ResourceKey => {
   return k as ResourceKey;
 };
 
+const rememberSex = async (sex: string | null | undefined) =>
+  (await cookies()).set(SEX_COOKIE, sex ?? "", { sameSite: "lax", path: "/", maxAge: 31536000 });
+
 async function startSession(userId: string) {
   const db = await getDb();
+  await rememberSex((await db.select({ sex: s.profiles.sex }).from(s.profiles).where(eq(s.profiles.userId, userId)))[0]?.sex);
   const h = await headers();
   const { token, expiresAt } = await auth.createSession(db, userId, h.get("user-agent"));
   // ALLOW_HTTP is for a home network without a proxy: browsers drop a Secure cookie over plain HTTP.
@@ -258,6 +262,7 @@ export async function profileAction(_: Result | null, form: FormData): Promise<R
     const name = str(form, "name").trim().slice(0, 80);
     if (name) await db.update(s.users).set({ name }).where(eq(s.users.id, user.id));
     await db.update(s.profiles).set(patch).where(eq(s.profiles.userId, user.id));
+    if (patch.sex !== undefined) await rememberSex(patch.sex);
     await auth.audit(db, user.id, "perfil alterado");
     return { message: "Perfil guardado", to: name ? "/definicoes" : "/saude?sep=perfil" };
   });

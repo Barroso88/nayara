@@ -135,3 +135,9 @@ dialog::backdrop { background: rgb(30 32 28 / 0.35); backdrop-filter: blur(2px);
   .chip-toggle:has(:checked) { background: var(--cycle); border-color: var(--cycle); color: #fff; }
   .chip-toggle:has(:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
 }
+
+/* Sign-in page: the symbol follows the last account used here, and the choice made while registering. */
+.symbol-m, main[data-male="true"] .symbol-f, main:has(input[name="sex"][value="masculino"]:checked) .symbol-f { display: none; }
+main[data-male="true"] .symbol-m, main:has(input[name="sex"][value="masculino"]:checked) .symbol-m { display: block; }
+main:has(input[name="sex"][value="feminino"]:checked) .symbol-f { display: block; }
+main:has(input[name="sex"][value="feminino"]:checked) .symbol-m { display: none; }

@@ -14,6 +14,16 @@ export const currentUser = cache(async () => {
   return token ? sessionUser(await getDb(), token) : null;
 });
 
+export const SEX_COOKIE = "sexo";
+
+/** Picks the symbol and app icon. Signed out, it is the last account used on this device. */
+export const isMale = cache(async () => {
+  const user = await currentUser();
+  if (!user) return (await cookies()).get(SEX_COOKIE)?.value === "masculino";
+  const [profile] = await (await getDb()).select({ sex: profiles.sex }).from(profiles).where(eq(profiles.userId, user.id));
+  return profile?.sex === "masculino";
+});
+
 /** The single authorization gate used by every page, action and route. */
 export const requireUser = cache(async () => {
   const user = await currentUser();

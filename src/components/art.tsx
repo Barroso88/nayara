@@ -10,6 +10,16 @@ export function Lotus({ className = "" }: { className?: string }) {
   );
 }
 
+/** The symbol of male accounts, drawn in the same line style as the lotus. */
+export function Mountain({ className = "" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 48 32" className={className} fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" strokeLinecap="round" aria-hidden>
+      <path d="M3 27 17 6l14 21M24 17l7-8 14 18M2 27h44" />
+      <path d="m12.5 13 2.5 3 2-2.5 2 2.500 2.500-3" />
+    </svg>
+  );
+}
+
 function Flower({ x, y, r, turn = 0 }: { x: number; y: number; r: number; turn?: number }) {
   return (
     <g transform={`translate(${x} ${y}) rotate(${turn}) scale(${r / 40})`}>
