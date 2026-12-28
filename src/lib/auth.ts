@@ -24,7 +24,8 @@ export async function rateLimit(db: Db, key: string, max: number, windowMinutes:
 }
 
 export async function registrationOpen(db: Db) {
-  if (process.env.ALLOW_REGISTRATION === "true") return true;
+  if (process.env.ALLOW_REGISTRATION !== "false") return true;
+  // Closed by configuration: only the very first account can still be created.
   return (await db.select({ id: s.users.id }).from(s.users).limit(1)).length === 0;
 }
 

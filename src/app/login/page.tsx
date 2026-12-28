@@ -1,9 +1,10 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { loginAction, registerAction } from "@/app/actions";
 import { Lotus } from "@/components/art";
 import { ActionForm, PasskeyLogin } from "@/components/client";
 import { getDb } from "@/db";
-import { passkeys } from "@/db/schema";
+import { passkeys, users } from "@/db/schema";
 import { registrationOpen } from "@/lib/auth";
 import { APP_NAME } from "@/lib/format";
 import { currentUser } from "@/lib/session";
@@ -14,8 +15,8 @@ export const dynamic = "force-dynamic";
 export default async function Login({ searchParams }: { searchParams: Promise<{ registo?: string }> }) {
   if (await currentUser()) redirect("/dashboard");
   const open = await registrationOpen(await getDb());
-  // With ALLOW_REGISTRATION the form for a new account is behind ?registo=1.
-  const firstRun = open && (process.env.ALLOW_REGISTRATION !== "true" || (await searchParams).registo === "1");
+  const noAccounts = (await (await getDb()).select({ id: users.id }).from(users).limit(1)).length === 0;
+  const creating = open && (noAccounts || (await searchParams).registo === "1");
   const hasPasskey = (await (await getDb()).select({ id: passkeys.id }).from(passkeys).limit(1)).length > 0;
   const input = (name: string, label: string, type: string, extra: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
     <div>
@@ -28,8 +29,8 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
       <div className="rise w-full max-w-sm">
         <Lotus className="mx-auto mb-2 h-12 w-20 text-gold-deep" />
         <h1 className="text-center font-serif text-4xl font-medium text-gold-deep">{APP_NAME}</h1>
-        <p className="mb-6 mt-2 text-center text-sm text-muted">{firstRun ? "Vamos preparar o teu espaço privado." : "O teu espaço privado."}</p>
-        {firstRun ? (
+        <p className="mb-6 mt-2 text-center text-sm text-muted">{creating ? "Vamos preparar o teu espaço privado." : "O teu espaço privado."}</p>
+        {creating ? (
           <ActionForm key="registo" action={registerAction} submit="Criar a minha conta" className="card grid gap-4">
             {input("name", "Como te chamas?", "text", { autoComplete: "name" })}
             {input("email", "Email", "email", { autoComplete: "email" })}
@@ -45,6 +46,11 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
               {input("password", "Palavra-passe", "password", { autoComplete: "current-password" })}
             </ActionForm>
           </div>
+        )}
+        {open && !noAccounts && (
+          <p className="mt-4 text-center text-sm">
+            <Link href={creating ? "/login" : "/login?registo=1"} className="underline">{creating ? "Já tenho conta" : "Criar uma conta nova"}</Link>
+          </p>
         )}
       </div>
     </main>

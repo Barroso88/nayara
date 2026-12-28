@@ -69,7 +69,7 @@ Copia `.env.example` para `.env`. Nunca guardes `.env` no controlo de versões.
 | `APP_KEY` | Em produção | Chave de 32 bytes em base64 que cifra ficheiros, campos sensíveis e cópias. Gerar com `openssl rand -base64 32`. |
 | `DATABASE_URL` | Não | Ligação PostgreSQL. Vazia: PGlite local. |
 | `PGLITE_DIR` | Não | Pasta do PGlite (por omissão `data/pg`). |
-| `ALLOW_REGISTRATION` | Não | `true` permite criar mais contas, em `/login?registo=1`. |
+| `ALLOW_REGISTRATION` | Não | O registo está sempre aberto. `false` fecha-o depois da primeira conta. |
 | `ALLOW_HTTP` | Não | `true` permite iniciar sessão por `http://` numa rede doméstica. A palavra-passe e a sessão viajam sem cifra: não expor à Internet. |
 | `PUID` / `PGID` | Não | Só no Docker: dono dos ficheiros em `/app/data` (por omissão 99/100, como no Unraid). |
 | `ALLOW_LOCAL_KEY` | Não | Só para experimentar a versão de produção neste computador sem `APP_KEY`. Não usar num servidor. |

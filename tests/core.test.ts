@@ -45,8 +45,8 @@ describe("cifra", () => {
 });
 
 describe("autenticação", () => {
-  it("fecha o registo depois da primeira conta, salvo configuração", async () => {
-    delete process.env.ALLOW_REGISTRATION;
+  it("fecha o registo quando é configurado, depois da primeira conta", async () => {
+    process.env.ALLOW_REGISTRATION = "false";
     await expect(register(db, { name: "X", email: "x@example.test", password: "palavra-passe-3" })).rejects.toThrow("fechado");
   });
   it("cria e valida sessões; o token não é guardado em claro", async () => {
