@@ -15,6 +15,12 @@ Módulo opcional: só recolhe dados depois de ativado. Calendário de períodos,
 - As estimativas não são método contracetivo nem diagnóstico.
 - Exportação em `/api/exportar?formato=ciclo` e eliminação total no próprio módulo. A agenda em `.ics` nunca inclui dados do ciclo.
 
+## Notificações
+
+Em **Definições → Notificações** ligam-se avisos no telemóvel: medicação na hora seguinte à toma marcada, os restantes lembretes a partir das 09:00. Precisam de HTTPS; no iPhone, só com a app instalada no ecrã principal.
+
+O texto é sempre genérico ("Tens um lembrete"). A entrega passa pelo serviço de notificações do fabricante (Apple, Google, Mozilla ou Microsoft), que recebe o endereço do dispositivo, a hora e o domínio da app. Terminar a sessão deixa de enviar avisos para esse dispositivo até voltares a entrar. A identidade do servidor é derivada da `APP_KEY`.
+
 ## Face ID
 
 Em **Definições → Face ID** ativa-se a entrada sem palavra-passe (passkeys). Só funciona através de um domínio com HTTPS e fica presa a esse domínio. `npm run db:password` remove também os acessos por Face ID.
@@ -136,7 +142,7 @@ O restauro substitui os dados dessa conta. Para a base de demonstração, junta 
 - AES-256-GCM nos ficheiros e em **alguns** campos de texto sensíveis. Os restantes dados (datas, valores, títulos) não são cifrados pela aplicação.
 - Content-Security-Policy com nonce, proteção CSRF das Server Actions, consultas parametrizadas.
 - Uploads: apenas PDF, PNG, JPEG ou WebP, verificados pelo conteúdo, até 10 MB.
-- Sem analytics, publicidade, IA ou outros serviços externos.
+- Sem analytics, publicidade ou IA. O único serviço externo é o de notificações, e só para quem as ligar.
 - Eliminar a conta apaga os registos; as cópias em `data/backups` ficam até as apagares.
 
 A aplicação não faz diagnósticos, não recomenda medicação e não substitui o acompanhamento profissional.

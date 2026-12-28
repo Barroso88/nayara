@@ -5,6 +5,8 @@ import { credentialsAction, deleteAccountAction, demoAction, passkeyRemoveAction
 import { ActionButton, ActionForm, PasskeyActivate, ThemePicker } from "@/components/client";
 import { Card, PageHeader } from "@/components/ui";
 import { auditLogs, passkeys, sessions } from "@/db/schema";
+import { PushSettings } from "@/components/push";
+import { vapidKeys } from "@/lib/push";
 import { COMMON_THEMES, FEMALE_THEMES, MALE_THEMES } from "@/lib/format";
 import { REMINDER_TYPES } from "@/lib/reminders";
 import { requireUser } from "@/lib/session";
@@ -95,6 +97,11 @@ export default async function SettingsPage() {
             {input("next", "Nova palavra-passe (opcional)", "password", "", { autoComplete: "new-password" })}
             {input("current", "Palavra-passe atual", "password", "", { autoComplete: "current-password", required: true })}
           </ActionForm>
+        </Card>
+
+        <Card title="Notificações">
+          <p className="mb-3 text-sm text-muted">Avisos de medicação à hora da toma, e dos restantes lembretes a partir das 09:00. O aviso diz apenas que tens um lembrete, sem dados de saúde, e passa pelo serviço da Apple ou da Google.</p>
+          <PushSettings userId={user.id} publicKey={vapidKeys().publicKey} />
         </Card>
 
         <Card title="Face ID">

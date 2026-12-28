@@ -1,3 +1,4 @@
+import { PushSync } from "@/components/push";
 import { Shell } from "@/components/shell";
 import { firstName, today } from "@/lib/format";
 import { activeReminders } from "@/lib/reminders";
@@ -11,5 +12,5 @@ export async function generateMetadata() {
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const { db, user, settings, profile } = await requireUser();
   const reminders = await activeReminders(db, user.id, today(), settings);
-  return <Shell male={profile.sex === "masculino"} name={user.name} reminders={reminders.length} photo={profile.photo ? `/api/ficheiros/foto?v=${profile.updatedAt.getTime()}` : null}>{children}</Shell>;
+  return <><PushSync userId={user.id} /><Shell male={profile.sex === "masculino"} name={user.name} reminders={reminders.length} photo={profile.photo ? `/api/ficheiros/foto?v=${profile.updatedAt.getTime()}` : null}>{children}</Shell></>;
 }

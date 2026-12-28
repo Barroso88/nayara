@@ -21,6 +21,9 @@ function key(): Buffer {
   return (cached = buf);
 }
 
+/** A separate 32-byte secret for another purpose, so the data key itself is never reused. */
+export const deriveSecret = (label: string) => createHmac("sha256", key()).update(label).digest();
+
 export function encryptBytes(data: Buffer): Buffer {
   const iv = randomBytes(12);
   const cipher = createCipheriv("aes-256-gcm", key(), iv);

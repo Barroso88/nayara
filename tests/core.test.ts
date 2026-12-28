@@ -1,6 +1,7 @@
-import { createHash, generateKeyPairSync, randomBytes, sign } from "node:crypto";
+import { createECDH, createHash, generateKeyPairSync, randomBytes, sign } from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
+import webpush from "web-push";
 import { memoryDb, type Db } from "@/db";
 import * as s from "@/db/schema";
 import { conflicts, expand, occurrences } from "@/lib/agenda";
@@ -11,6 +12,7 @@ import { analyze, cycleData, dayMarks, deleteAllCycleData, deleteEntry, saveDay,
 import { loadDemo, removeDemo } from "@/lib/demo";
 import { addDays, addMonths, today } from "@/lib/format";
 import { addPasskey, authenticationOptions, passkeyLogin, registrationOptions, removePasskey } from "@/lib/passkeys";
+import { due, pushEndpoint, sendDue, sendTo, vapidKeys } from "@/lib/push";
 import { deleteRecord, getRecord, listRecords, logDose, readFile, saveRecord, setHabitValue } from "@/lib/records";
 import { activeReminders, setReminderState } from "@/lib/reminders";
 
@@ -412,5 +414,56 @@ describe("conta masculina", () => {
     expect(profile!.settings.cycleEnabled).toBeUndefined();
     const consultas = await listRecords(db, id, "consultas");
     expect(consultas.map((c) => c.specialty)).not.toContain("Ginecologia");
+  });
+});
+
+describe("notificações", () => {
+  const lembrete = (type: "toma" | "consulta", title: string, date: string) => ({ key: `${type}:1:${date}`, type, title, date, href: "/" });
+
+  it("avisa a toma só na hora seguinte e o resto a partir das 09:00, sem repetir", () => {
+    const list = [lembrete("toma", "14:00 · Exemplo", "2030-01-02"), lembrete("consulta", "Consulta", "2030-01-05")];
+    expect(due(list, [], "2030-01-02", "08:00").fresh).toEqual([]);
+    const manha = due(list, [], "2030-01-02", "09:00");
+    expect(manha.fresh).toEqual(["consulta:1:2030-01-05"]);
+    const tarde = due(list, manha.sent, "2030-01-02", "14:01");
+    expect(tarde.fresh).toEqual(["toma:1:2030-01-02"]);
+    expect(due(list, tarde.sent, "2030-01-02", "14:02").fresh).toEqual([]);
+    expect(due(list, tarde.sent, "2030-01-05", "09:00").fresh).toEqual(["consulta:1:2030-01-05!"]);
+  });
+
+  it("só aceita endereços de serviços conhecidos", () => {
+    expect(pushEndpoint("https://web.push.apple.com/abc")).toBe(true);
+    expect(pushEndpoint("https://fcm.googleapis.com/fcm/send/abc")).toBe(true);
+    for (const bad of ["http://web.push.apple.com/a", "https://192.168.1.1/a", "https://push.apple.com.example.test/a", "https://web.push.apple.com:8443/a", "lixo"])
+      expect(pushEndpoint(bad)).toBe(false);
+  });
+
+  it("envia um texto sem dados de saúde, só a quem tem sessão, e esquece subscrições mortas", async () => {
+    process.env.ALLOW_REGISTRATION = "true";
+    const { id: eva } = await register(db, { name: "Eva Teste", email: "eva@example.test", password: "palavra-passe-6" });
+    await saveRecord(db, eva, "tarefas", { title: "Assunto privado", dueDate: today() });
+    const { token } = await createSession(db, eva, null);
+    const { sessionId } = (await sessionUser(db, token))!;
+    const browser = createECDH("prime256v1");
+    const keys = { p256dh: browser.generateKeys().toString("base64url"), auth: randomBytes(16).toString("base64url") };
+    const values = { userId: eva, sessionId, endpoint: "https://web.push.apple.com/x", ...keys, origin: "https://app.example.test" };
+    await db.insert(s.pushSubscriptions).values(values);
+    const sentBodies: string[] = [];
+    await sendDue(db, { today: today(), time: "10:00" }, async (_, body) => sentBodies.push(body));
+    await sendDue(db, { today: today(), time: "10:01" }, async (_, body) => sentBodies.push(body));
+    expect(sentBodies).toHaveLength(1);
+    expect(sentBodies[0]).toMatch(/^Tens (um lembrete|\d+ lembretes)\.$/);
+
+    // The real library accepts the derived server keys and encrypts for the browser's keys.
+    const request = webpush.generateRequestDetails({ endpoint: values.endpoint, keys }, "olá", { vapidDetails: { subject: values.origin, ...vapidKeys() } });
+    expect(request.headers.Authorization).toMatch(/^vapid t=/);
+
+    const [sub] = await db.select().from(s.pushSubscriptions);
+    await sendTo(db, sub!, "x", false, async () => { throw { statusCode: 410 }; });
+    expect(await db.select().from(s.pushSubscriptions)).toHaveLength(0);
+
+    await db.insert(s.pushSubscriptions).values(values);
+    await db.delete(s.sessions).where(eq(s.sessions.id, sessionId));
+    expect(await db.select().from(s.pushSubscriptions)).toHaveLength(0);
   });
 });

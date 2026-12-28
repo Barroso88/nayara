@@ -3,13 +3,14 @@
 import { revalidatePath } from "next/cache";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
 import * as s from "@/db/schema";
 import { conflicts, occKey, occurrences } from "@/lib/agenda";
 import * as auth from "@/lib/auth";
 import { importData } from "@/lib/backup";
+import { pushEndpoint, sendTo } from "@/lib/push";
 import { loadDemo, removeDemo } from "@/lib/demo";
 import { cycleData, deleteAllCycleData, deleteEntry, saveDay, savePeriod } from "@/lib/cycle";
 import { addDays, COMMON_THEMES, FEMALE_THEMES, fmtDate, MALE_THEMES, today } from "@/lib/format";
@@ -233,6 +234,46 @@ export async function reminderAction(key: string, how: "done" | "day" | "week"):
     const { db, user } = await requireUser();
     await setReminderState(db, user.id, key, how === "done" ? { done: true } : { snoozedUntil: addDays(today(), how === "day" ? 1 : 7) });
     return { message: how === "done" ? "Concluído" : "Adiado" };
+  });
+}
+
+const subscriptionSchema = z.object({
+  endpoint: z.string().max(1000).refine(pushEndpoint, "Este serviço de notificações não é reconhecido."),
+  keys: z.object({ p256dh: z.string().regex(/^[\w-]{80,100}=?$/), auth: z.string().regex(/^[\w-]{16,40}=*$/) }),
+});
+
+export async function pushSubscribeAction(input: unknown): Promise<Result> {
+  return run(async () => {
+    const { db, user } = await requireUser();
+    const sub = subscriptionSchema.safeParse(input);
+    if (!sub.success) throw new UserError("Este serviço de notificações não é reconhecido.");
+    const h = await headers();
+    const origin = h.get("origin") ?? `https://${h.get("host")}`;
+    const values = { userId: user.id, sessionId: user.sessionId, endpoint: sub.data.endpoint, ...sub.data.keys, origin };
+    await db.insert(s.pushSubscriptions).values(values).onConflictDoUpdate({ target: s.pushSubscriptions.endpoint, set: values });
+    return { message: "Notificações ligadas" };
+  });
+}
+
+/** The user's own subscription for this address, or nothing. */
+const mine = (userId: string, endpoint: string) => and(eq(s.pushSubscriptions.userId, userId), eq(s.pushSubscriptions.endpoint, endpoint.slice(0, 1000)));
+
+export async function pushUnsubscribeAction(endpoint: string): Promise<Result> {
+  return run(async () => {
+    const { db, user } = await requireUser();
+    await db.delete(s.pushSubscriptions).where(mine(user.id, String(endpoint)));
+    return { message: "Notificações desligadas" };
+  });
+}
+
+export async function pushTestAction(endpoint: string): Promise<Result> {
+  return run(async () => {
+    const { db, user, profile } = await requireUser();
+    const [to] = await db.select().from(s.pushSubscriptions).where(mine(user.id, String(endpoint)));
+    if (!to) throw new UserError("Desliga e volta a ligar as notificações neste dispositivo.");
+    if (!(await sendTo(db, to, "As notificações estão a funcionar.", profile.sex === "masculino")))
+      throw new UserError("O serviço de notificações recusou o envio. Desliga, volta a ligar e tenta outra vez.");
+    return { message: "Enviada. Deve aparecer dentro de instantes." };
   });
 }
 

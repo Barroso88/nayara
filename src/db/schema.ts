@@ -37,6 +37,19 @@ export const sessions = pgTable("sessions", {
   expiresAt: ts("expires_at").notNull(),
 });
 
+/** Devices that asked for push notifications. Signing out or ending the session removes them. */
+export const pushSubscriptions = pgTable("push_subscriptions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: owner(),
+  sessionId: text("session_id").notNull().references(() => sessions.id, { onDelete: "cascade" }),
+  endpoint: text("endpoint").notNull().unique(),
+  p256dh: text("p256dh").notNull(),
+  auth: text("auth").notNull(),
+  origin: text("origin").notNull(), // sent to the push service as the sender's contact
+  sent: jsonb("sent").$type<string[]>().notNull().default([]), // reminder keys already announced
+  createdAt: ts("created_at").notNull().defaultNow(),
+});
+
 /** Face ID / Touch ID sign-in (passkeys). Only the public key is stored. */
 export const passkeys = pgTable("passkeys", {
   id: text("id").primaryKey(), // credential id, base64url
