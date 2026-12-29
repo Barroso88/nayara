@@ -50,7 +50,7 @@ export async function allReminders(db: Db, userId: string, today: string, settin
       // A later administration of the same vaccine settles the planned dose.
       const since = v.date ?? addDays(v.nextDoseDate, -1);
       const given = vaccines.some((o) => o.id !== v.id && o.name === v.name && o.date && o.date > since && person(o.id) === person(v.id));
-      if (!given) add("vacina", v.id, `Próxima dose prevista: ${v.name}`, v.nextDoseDate, `/vacinacao/${v.id}`, Math.max(lead, 30));
+      if (!given) add("vacina", v.id, `Próxima dose prevista: ${v.name}`, v.nextDoseDate, `/vacinacao/${v.id}`);
     }
   for (const m of meds) {
     if (m.status !== "ativo" || (m.startDate && m.startDate > today) || (m.endDate && m.endDate < today)) continue;
