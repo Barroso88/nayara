@@ -24,14 +24,15 @@ function useSubmit(action: (form: FormData) => Promise<Result>, done?: () => voi
 
 const chip = (on: boolean) => `rounded-full border px-3 py-1.5 text-sm ${on ? "border-sage-deep bg-sage-deep text-white" : "border-line bg-card"}`;
 
-type Cat = { id: string; name: string; detailLabel: string; options: string[] };
-type Initial = { id: string; categoryId: string; amount: string; detail: string; note: string; date: string; paidBy: string; monthly: boolean };
+type Cat = { id: string; name: string; detailLabel: string; options: string[]; split: boolean };
+type Initial = { id: string; categoryId: string; amount: string; detail: string; note: string; date: string; paidBy: string; monthly: boolean; split: boolean };
 
 export function ExpenseForm({ categories, payers, initial }: { categories: Cat[]; payers: { id: string; name: string }[]; initial: Initial }) {
   const [categoryId, setCategory] = useState(initial.categoryId);
   const [detail, setDetail] = useState(initial.detail);
   const [paidBy, setPaidBy] = useState(initial.paidBy);
   const [adding, setAdding] = useState(false);
+  const [split, setSplit] = useState(initial.split);
   const [pending, submit] = useSubmit(saveExpenseAction);
   const category = categories.find((c) => c.id === categoryId)!;
   const options = detail && !adding && !category.options.includes(detail) ? [...category.options, detail] : category.options;
@@ -51,7 +52,7 @@ export function ExpenseForm({ categories, payers, initial }: { categories: Cat[]
         <legend className="label">Categoria</legend>
         <div className="flex flex-wrap gap-2">
           {categories.map((c) => <button key={c.id} type="button" aria-pressed={c.id === categoryId} className={chip(c.id === categoryId)}
-            onClick={() => { if (c.id !== categoryId) { setCategory(c.id); setDetail(""); setAdding(false); } }}>{c.name}</button>)}
+            onClick={() => { if (c.id !== categoryId) { setCategory(c.id); setDetail(""); setAdding(false); setSplit(c.split); } }}>{c.name}</button>)}
         </div>
       </fieldset>
       <fieldset>
@@ -69,15 +70,17 @@ export function ExpenseForm({ categories, payers, initial }: { categories: Cat[]
         <legend className="label">Pago por</legend>
         <div className="flex flex-wrap gap-2">
           {payers.map((p) => <button key={p.id} type="button" aria-pressed={p.id === paidBy} className={chip(p.id === paidBy)} onClick={() => setPaidBy(p.id === paidBy ? "" : p.id)}>{p.name}</button>)}
+          {payers.length > 1 && <button type="button" aria-pressed={paidBy === "ambos"} className={chip(paidBy === "ambos")} onClick={() => setPaidBy(paidBy === "ambos" ? "" : "ambos")}>{payers.length === 2 ? "Ambos" : "Todos"}</button>}
         </div>
       </fieldset>
+      {payers.length > 1 && <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="split" className="size-4 accent-[var(--sage-deep)]" checked={split} onChange={(e) => setSplit(e.target.checked)} />Dividir por {payers.length}</label>}
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="monthly" className="size-4 accent-[var(--sage-deep)]" defaultChecked={initial.monthly} />Repetir todos os meses</label>
       <button className="btn btn-primary justify-center" disabled={pending}>{pending ? "Um momento…" : "Guardar"}</button>
     </form>
   );
 }
 
-export function CategoryForm({ category }: { category?: { id: string; name: string; detailLabel: string; options: string[]; budget: number | null } }) {
+export function CategoryForm({ category }: { category?: { id: string; name: string; detailLabel: string; options: string[]; budget: number | null; split: boolean } }) {
   const [round, setRound] = useState(0);
   const [pending, submit] = useSubmit(saveCategoryAction, category ? undefined : () => setRound((n) => n + 1));
   const field = (name: string, label: string, value: string, extra?: React.InputHTMLAttributes<HTMLInputElement>) => (
@@ -90,6 +93,7 @@ export function CategoryForm({ category }: { category?: { id: string; name: stri
       {field("detailLabel", "Pergunta", category?.detailLabel ?? "", { maxLength: 40, placeholder: "Refere-se a" })}
       <label className="block"><span className="label">Opções (uma por linha)</span><textarea name="options" className="input" rows={4} defaultValue={category?.options.join("\n") ?? ""} /></label>
       {field("budget", "Orçamento mensal em € (opcional)", category?.budget ? (category.budget / 100).toFixed(2).replace(".", ",") : "", { inputMode: "decimal" })}
+      <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="split" className="size-4 accent-[var(--sage-deep)]" defaultChecked={category?.split} />Despesas a dividir</label>
       <button className="btn btn-primary justify-self-start" disabled={pending}>Guardar categoria</button>
     </form>
   );

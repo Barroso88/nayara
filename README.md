@@ -25,7 +25,7 @@ Em **Vacinação → Importar boletim** lê-se o PDF do Boletim de Vacinas do SN
 
 ## Despesas
 
-O separador **Despesas** é comum a todas as contas da aplicação. Cada categoria tem a sua pergunta (qual supermercado, a que se refere a despesa da casa) e opções que se podem acrescentar. Há orçamento mensal opcional e despesas que se repetem todos os meses.
+O separador **Despesas** é comum a todas as contas da aplicação. Cada categoria tem a sua pergunta (qual supermercado, a que se refere a despesa da casa) e opções que se podem acrescentar. "Pago por" aceita uma pessoa ou ambos. As despesas a dividir (por omissão, as da Casa) mostram a parte de cada um e quem deve a quem nesse mês. Há orçamento mensal opcional e despesas que se repetem todos os meses.
 
 ## Criar para várias contas
 

@@ -23,7 +23,7 @@ export async function categories(db: Db) {
   if (rows.length) return rows;
   const now = Date.now();
   await db.insert(s.expenseCategories)
-    .values(DEFAULTS.map(([name, detailLabel, options], i) => ({ name, detailLabel, options, createdAt: new Date(now + i) })))
+    .values(DEFAULTS.map(([name, detailLabel, options], i) => ({ name, detailLabel, options, split: name === "Casa", createdAt: new Date(now + i) })))
     .onConflictDoNothing();
   return load();
 }
@@ -43,7 +43,8 @@ const Expense = z.object({
   detail: z.string().trim().max(60),
   note: z.string().trim().max(500),
   date: z.iso.date("Indica a data."),
-  paidBy: z.union([z.uuid(), z.literal("")]),
+  paidBy: z.union([z.uuid(), z.literal(""), z.literal("ambos")]),
+  split: z.boolean(),
   monthly: z.boolean(),
 });
 
@@ -61,7 +62,7 @@ export async function saveExpense(db: Db, input: unknown, id?: string) {
     await db.update(s.expenseCategories).set({ options: [...category.options, detail] }).where(eq(s.expenseCategories.id, category.id));
   const values = {
     ...rest, cents, detail: known ?? (detail || null), note: note ? encryptText(note) : null,
-    paidBy: paidBy || null, repeatDay: monthly ? Number(rest.date.slice(8)) : null,
+    paidBy: paidBy && paidBy !== "ambos" ? paidBy : null, paidBoth: paidBy === "ambos", repeatDay: monthly ? Number(rest.date.slice(8)) : null,
   };
   if (!id) return (await db.insert(s.expenses).values(values).returning({ id: s.expenses.id }))[0]!.id;
   const [row] = await db.update(s.expenses).set(values).where(eq(s.expenses.id, id)).returning({ id: s.expenses.id });
@@ -110,11 +111,26 @@ export async function between(db: Db, fromMonth: string, toMonth: string) {
   return rows.map((r) => ({ ...r, note: r.note ? decryptText(r.note) : "" }));
 }
 
+/**
+ * What the shared expenses mean for each person. An expense paid by one person leaves the others
+ * owing their part; one paid by all, or with no payer, leaves nothing to settle.
+ */
+export function shares(rows: { cents: number; split: boolean; paidBy: string | null }[], people: string[]) {
+  const split = rows.filter((r) => r.split);
+  const total = split.reduce((n, r) => n + r.cents, 0);
+  const single = split.filter((r) => r.paidBy && people.includes(r.paidBy));
+  const due = single.reduce((n, r) => n + r.cents, 0) / Math.max(1, people.length);
+  // Positive: is owed money. Negative: owes.
+  const balance = people.map((id) => ({ id, cents: Math.round(single.filter((r) => r.paidBy === id).reduce((n, r) => n + r.cents, 0) - due) }));
+  return { total, each: Math.round(total / Math.max(1, people.length)), balance };
+}
+
 const Category = z.object({
   name: z.string().trim().min(1, "Indica o nome da categoria.").max(40),
   detailLabel: z.string().trim().max(40),
   options: z.string().max(2000),
   budget: z.string(),
+  split: z.boolean(),
 });
 
 export async function saveCategory(db: Db, input: unknown, id?: string) {
@@ -127,6 +143,7 @@ export async function saveCategory(db: Db, input: unknown, id?: string) {
     name, detailLabel: detailLabel || "Refere-se a",
     options: [...new Set(parsed.data.options.split("\n").map((o) => o.trim().slice(0, 60)).filter(Boolean))].slice(0, 40),
     budget: budget.trim() ? toCents(budget) || null : null,
+    split: parsed.data.split,
   };
   if (!id) return (await db.insert(s.expenseCategories).values(values).returning({ id: s.expenseCategories.id }))[0]!.id;
   if (!all.some((c) => c.id === id)) throw new UserError("Categoria não encontrada.");
@@ -156,14 +173,14 @@ export async function importExpenses(db: Db, backup: Awaited<ReturnType<typeof e
   const ids = new Map<string, string>();
   for (const c of backup.categories ?? []) {
     const [found] = await db.select().from(s.expenseCategories).where(eq(s.expenseCategories.name, String(c.name)));
-    if (!found) await db.insert(s.expenseCategories).values({ id: c.id, name: String(c.name), detailLabel: String(c.detailLabel), options: c.options, budget: c.budget }).onConflictDoNothing();
+    if (!found) await db.insert(s.expenseCategories).values({ id: c.id, name: String(c.name), detailLabel: String(c.detailLabel), options: c.options, budget: c.budget, split: !!c.split }).onConflictDoNothing();
     ids.set(c.id, found?.id ?? c.id);
   }
   for (const e of backup.expenses ?? []) {
     const categoryId = ids.get(e.categoryId);
     if (!categoryId) continue;
     await db.insert(s.expenses).values({
-      id: e.id, categoryId, cents: e.cents, detail: e.detail, date: e.date, repeatDay: e.repeatDay,
+      id: e.id, categoryId, cents: e.cents, detail: e.detail, date: e.date, repeatDay: e.repeatDay, split: !!e.split, paidBoth: !!e.paidBoth,
       note: e.note ? encryptText(e.note) : null, paidBy: members.find((m) => m.name === e.paidBy)?.id ?? null,
     }).onConflictDoNothing();
   }

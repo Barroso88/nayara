@@ -1,4 +1,4 @@
-import { between, categories, deleteCategory, exportExpenses, importExpenses, repeatDue, saveExpense, toCents, deleteExpense } from "@/lib/expenses";
+import { between, categories, deleteCategory, exportExpenses, importExpenses, repeatDue, saveExpense, toCents, deleteExpense, shares } from "@/lib/expenses";
 import { parseBulletin } from "@/lib/bulletin";
 import { alreadyThere, importVaccines } from "@/lib/vaccine-import";
 import { allReminders } from "@/lib/reminders";
@@ -622,7 +622,10 @@ describe("despesas", () => {
     expect(() => toCents("-3")).toThrow();
     const cats = await categories(db);
     const shop = cats.find((c) => c.name === "Supermercado")!;
-    const base = { categoryId: shop.id, amount: "10", detail: "Mercearia Inventada", note: "teste", date: "2031-01-31", paidBy: "", monthly: true };
+    const base = { categoryId: shop.id, amount: "10", detail: "Mercearia Inventada", note: "teste", date: "2031-01-31", paidBy: "", monthly: true, split: false };
+    expect(cats.find((c) => c.name === "Casa")!.split).toBe(true);
+    const spent = [{ cents: 10000, split: true, paidBy: "a" }, { cents: 3000, split: true, paidBy: "b" }, { cents: 5000, split: true, paidBy: null }, { cents: 999, split: false, paidBy: "b" }];
+    expect(shares(spent, ["a", "b"])).toEqual({ total: 18000, each: 9000, balance: [{ id: "a", cents: 3500 }, { id: "b", cents: -3500 }] });
     const id = await saveExpense(db, base);
     expect((await categories(db)).find((c) => c.id === shop.id)!.options).toContain("Mercearia Inventada");
     await repeatDue(db, "2031-03-15");

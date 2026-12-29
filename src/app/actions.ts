@@ -251,7 +251,7 @@ export async function saveExpenseAction(form: FormData): Promise<Result> {
     const id = str(form, "id");
     await saveExpense(db, {
       categoryId: str(form, "categoryId"), amount: str(form, "amount"), detail: str(form, "detail"), note: str(form, "note"),
-      date: str(form, "date"), paidBy: str(form, "paidBy"), monthly: form.has("monthly"),
+      date: str(form, "date"), paidBy: str(form, "paidBy"), monthly: form.has("monthly"), split: form.has("split"),
     }, id ? z.uuid().parse(id) : undefined);
     await auth.audit(db, user.id, id ? "despesa alterada" : "despesa registada");
     return { to: `/despesas?mes=${str(form, "date").slice(0, 7)}` };
@@ -271,7 +271,7 @@ export async function saveCategoryAction(form: FormData): Promise<Result> {
   return run(async () => {
     const { db } = await requireUser();
     const id = str(form, "id");
-    await saveCategory(db, { name: str(form, "name"), detailLabel: str(form, "detailLabel"), options: str(form, "options"), budget: str(form, "budget") }, id ? z.uuid().parse(id) : undefined);
+    await saveCategory(db, { name: str(form, "name"), detailLabel: str(form, "detailLabel"), options: str(form, "options"), budget: str(form, "budget"), split: form.has("split") }, id ? z.uuid().parse(id) : undefined);
   });
 }
 

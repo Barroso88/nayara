@@ -3,9 +3,9 @@ import { Plus } from "lucide-react";
 import { deleteCategoryAction } from "@/app/actions";
 import { ActionButton } from "@/components/client";
 import { CategoryForm } from "@/components/expense-forms";
-import { Hero, MonthSwitch, monthName, shiftMonth, tint } from "@/components/expense-ui";
+import { Hero, MonthSwitch, Split, monthName, shiftMonth, tint } from "@/components/expense-ui";
 import { family } from "@/lib/family";
-import { between, categories, euros, repeatDue } from "@/lib/expenses";
+import { between, categories, euros, repeatDue, shares } from "@/lib/expenses";
 import { today } from "@/lib/format";
 import { requireUser } from "@/lib/session";
 
@@ -21,6 +21,9 @@ export default async function Expenses({ searchParams }: { searchParams: Promise
   const members = await family(db);
   const now = rows.filter((r) => r.date.startsWith(month));
   const sum = (list: typeof rows) => list.reduce((n, r) => n + r.cents, 0);
+  const adults = members.filter((m) => m.userId);
+  const names = Object.fromEntries(adults.map((m) => [m.id, m.name.split(" ")[0]!]));
+  const split = (items: typeof rows) => adults.length > 1 && <Split {...shares(items, adults.map((m) => m.id))} names={names} />;
   const current = cats.find((c) => c.id === categoria);
   const href = (m: string, c = current?.id) => `/despesas?mes=${m}${c ? `&categoria=${c}` : ""}`;
 
@@ -34,7 +37,7 @@ export default async function Expenses({ searchParams }: { searchParams: Promise
             <Link href={`/despesas/nova?id=${r.id}`} className="flex items-center gap-3 py-2.5">
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-semibold">{r.detail || cat.name}</span>
-                <span className="block truncate text-xs text-muted">{[`${Number(r.date.slice(8))} ${monthName(month, "short")}`, !current && cat.name, payer && `pago por ${payer}`, r.note, r.repeatDay && "todos os meses"].filter(Boolean).join(" · ")}</span>
+                <span className="block truncate text-xs text-muted">{[`${Number(r.date.slice(8))} ${monthName(month, "short")}`, !current && cat.name, r.paidBoth ? "pago por ambos" : payer && `pago por ${payer}`, r.split && adults.length > 1 && "a dividir", r.note, r.repeatDay && "todos os meses"].filter(Boolean).join(" · ")}</span>
               </span>
               <span className="font-semibold whitespace-nowrap">{euros(r.cents)}</span>
             </Link>
@@ -64,6 +67,7 @@ export default async function Expenses({ searchParams }: { searchParams: Promise
         <Hero label={`Total de ${monthName(month)}`} value={euros(total)} share={current.budget ? total / current.budget : null}>
           {[current.budget && `orçamento ${euros(current.budget)}`, change !== null && `${Math.abs(change)}% ${change > 0 ? "mais" : "menos"} que no mês anterior`].filter(Boolean).join(" · ")}
         </Hero>
+        {split(mine)}
         <div className="card">
           <p className="mb-2 text-xs uppercase tracking-wider text-muted">Últimos 6 meses</p>
           <ul className="flex h-32 items-end gap-2">
@@ -108,6 +112,7 @@ export default async function Expenses({ searchParams }: { searchParams: Promise
       <Hero label={`Total de ${monthName(month)}`} value={euros(total)} share={planned ? budgeted / planned : null}>
         {planned ? `orçamento ${euros(planned)} · ${budgeted <= planned ? `sobram ${euros(planned - budgeted)}` : `passou ${euros(budgeted - planned)}`}` : null}
       </Hero>
+      {split(now)}
       <Link href="/despesas/nova" className="btn btn-primary w-full justify-center"><Plus size={15} />Nova despesa</Link>
       <ul className="card divide-y divide-line !py-1">
         {spent.map(({ c, i, total: t }) => (

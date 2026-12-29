@@ -26,7 +26,7 @@ export default async function EditExpense({ searchParams }: { searchParams: Prom
       </div>
       <ExpenseForm
         key={row?.id ?? "nova"}
-        categories={cats.map((c) => ({ id: c.id, name: c.name, detailLabel: c.detailLabel, options: c.options }))}
+        categories={cats.map((c) => ({ id: c.id, name: c.name, detailLabel: c.detailLabel, options: c.options, split: c.split }))}
         payers={payers.map((m) => ({ id: m.id, name: m.name.split(" ")[0]! }))}
         initial={{
           id: row?.id ?? "",
@@ -35,8 +35,9 @@ export default async function EditExpense({ searchParams }: { searchParams: Prom
           detail: row?.detail ?? "",
           note: row?.note ?? "",
           date: row?.date ?? today(),
-          paidBy: row ? row.paidBy ?? "" : payers.find((m) => m.userId === user.id)!.id,
+          paidBy: row ? (row.paidBoth ? "ambos" : row.paidBy ?? "") : payers.find((m) => m.userId === user.id)!.id,
           monthly: !!row?.repeatDay,
+          split: row ? row.split : (cats.find((c) => c.id === categoria) ?? cats[0]!).split,
         }}
       />
       {row && <ActionButton className="btn btn-danger mt-3" confirm="Eliminar esta despesa? Não é possível anular." action={deleteExpenseAction.bind(null, row.id)}>Eliminar despesa</ActionButton>}

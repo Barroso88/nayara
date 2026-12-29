@@ -400,6 +400,7 @@ export const expenseCategories = pgTable("expense_categories", {
   detailLabel: text("detail_label").notNull(),
   options: jsonb("options").$type<string[]>().notNull().default([]),
   budget: integer("budget"),
+  split: boolean("split").notNull().default(false), // new expenses start as shared between everyone
   createdAt: ts("created_at").notNull().defaultNow(),
 });
 
@@ -412,5 +413,7 @@ export const expenses = pgTable("expenses", {
   date: day("date").notNull(),
   paidBy: uuid("paid_by").references(() => familyMembers.id, { onDelete: "set null" }),
   repeatDay: integer("repeat_day"), // set while this is the latest of a monthly expense
+  paidBoth: boolean("paid_both").notNull().default(false),
+  split: boolean("split").notNull().default(false),
   createdAt: ts("created_at").notNull().defaultNow(),
 }, (t) => [index("expenses_date").on(t.date)]);
