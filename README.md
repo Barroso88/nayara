@@ -19,6 +19,10 @@ Módulo opcional: só recolhe dados depois de ativado. Calendário de períodos,
 
 Em **Definições → A minha família** criam-se os membros (nome e função), com ou sem conta; a família é comum a todas as contas. Cada registo pode indicar **Para quem** é (nenhum escolhido = geral), um registo para quem não tem conta (filhos, animais) passa a estar, sincronizado e com os lembretes, em todas as contas, e o que for para um adulto também na dele; as listas filtram por pessoa e as medições de cada um ficam em gráficos separados.
 
+## Importar o boletim de vacinas
+
+Em **Vacinação → Importar boletim** lê-se o PDF do Boletim de Vacinas do SNS 24, dentro da aplicação. Antes de gravar mostra-se a lista para confirmar; repetir a importação só acrescenta o que falta.
+
 ## Criar para várias contas
 
 Ao criar uma consulta, exame, evento, tarefa, vacina, medicamento ou data importante, pode escolher-se **Criar também para** as outras contas da app, sem convite; num registo já existente, ao editar, **Partilhar com**. Os registos ficam ligados: alterar, concluir, apagar ou registar uma toma numa conta muda também na outra (os documentos anexados não são partilhados). Quem tiver conta consegue acrescentar registos às outras, por isso limita quem entra, por exemplo com o Cloudflare Access.

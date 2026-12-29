@@ -1,6 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
-import { MoreVertical, Stethoscope, Smile, TestTube } from "lucide-react";
+import { MoreVertical, Stethoscope, Smile, TestTube, Upload } from "lucide-react";
 import { Bubble } from "@/components/art";
 import { Card, Empty, NewButton, PageHeader, Row, Tabs, type Section } from "@/components/ui";
 import { forPeople, tags } from "@/lib/family";
@@ -89,6 +89,7 @@ export default async function List({ params, searchParams }: {
   return (
     <>
       <PageHeader title={section ? TITLE[section] : r.plural} intro={section ? undefined : r.intro}>
+        {key === "vacinacao" && <Link href="/importar-vacinas" className="btn"><Upload size={14} />Importar boletim</Link>}
         <NewButton href={`/${key}/novo`} label={`${r.female ? "Nova" : "Novo"} ${r.singular.toLowerCase()}`} />
       </PageHeader>
       {section && <Tabs section={section} active={results ? "/exames?status=resultado+disponível" : `/${key}`} />}

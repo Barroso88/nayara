@@ -1,3 +1,5 @@
+import { parseBulletin } from "@/lib/bulletin";
+import { alreadyThere, importVaccines } from "@/lib/vaccine-import";
 import { allReminders } from "@/lib/reminders";
 import { accountsFor, family, own, removeMember, saveMember, tags } from "@/lib/family";
 import { createECDH, createHash, generateKeyPairSync, randomBytes, sign } from "node:crypto";
@@ -576,5 +578,39 @@ describe("lembretes de eventos", () => {
     await saveRecord(db, id, "eventos", { title: "Ginásio", category: "Pessoal", date: today(), recurrence: "diária" });
     const list = await allReminders(db, id, today(), {});
     expect(list.map((r) => [r.title, r.date])).toEqual([["Ginásio", today()], ["Dentista", tomorrow]]);
+  });
+});
+
+describe("boletim de vacinas", () => {
+  const lines = [
+    "Boletim de Vacinas", "PESSOA INVENTADA", "Data de nascimento: N.º de utente:", "01/02/2000 000000000", "Data de nascimento: 01/02/2000",
+    "Próxima inoculação: a partir de 10/10/2040", "Vacina contra a Hepatite B", "01/03/2000 01/04/2000",
+    "Vacina contra o Tétano", "05/05/2015 De 10/10/2040 a 10/10/2041", "Vacina contra a Difteria", "De 10/10/2040 a 10/10/2041",
+    "Legendas: Administrada Em atraso Futura", "1 de 2", "Este documento foi gerado pelo SNS 24, às 01:00 de 01/01/2026 (UTC)",
+    "Vacina contra a Gripe", "Em atraso desde 01/10/2025",
+  ];
+  it("lê as doses, separa as futuras e não repete ao importar outra vez", async () => {
+    const { person, doses } = parseBulletin(lines, "2026-01-01");
+    expect(person).toBe("PESSOA INVENTADA");
+    expect(doses.map((d) => [d.kind, d.date, d.doseNumber])).toEqual([
+      ["given", "2000-03-01", 1], ["given", "2000-04-01", 2], ["planned", "2040-10-10", null], ["given", "2015-05-05", 1],
+      ["planned", "2040-10-10", null], ["check", "2025-10-01", null],
+    ]);
+    expect(() => parseBulletin(["Outro documento"], "2026-01-01")).toThrow("boletim");
+
+    process.env.ALLOW_REGISTRATION = "true";
+    const { id } = await register(db, { name: "Vera Vacinas", email: "vacinas@example.test", password: "palavra-passe-12" });
+    await saveMember(db, { name: "Filha Inventada", role: "Filha" });
+    const members = await family(db);
+    const child = members.find((m) => m.name === "Filha Inventada")!;
+    const chosen = doses.filter((d) => d.kind !== "check");
+    expect(await importVaccines(db, id, child.id, chosen)).toBe(5);
+    expect(await importVaccines(db, id, child.id, chosen)).toBe(0);
+    const rows = await listRecords(db, id, "vacinacao");
+    expect(rows).toHaveLength(4); // the planned tetanus goes on the existing administration
+    expect(rows.find((v) => v.name === "Vacina contra o Tétano")!.nextDoseDate).toBe("2040-10-10");
+    const me = members.find((m) => m.userId === id)!;
+    expect(await alreadyThere(db, id, me.id, chosen)).not.toContain(true);
+    await removeMember(db, child.id);
   });
 });

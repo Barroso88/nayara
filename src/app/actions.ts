@@ -16,7 +16,10 @@ import { cycleData, deleteAllCycleData, deleteEntry, saveDay, savePeriod } from 
 import { APP_NAME, addDays, COMMON_THEMES, FEMALE_THEMES, fmtDate, MALE_THEMES, today, firstName } from "@/lib/format";
 import * as passkey from "@/lib/passkeys";
 import type { AuthenticationResponseJSON, RegistrationResponseJSON } from "@simplewebauthn/server";
+import { parseBulletin, pdfLines, type BulletinDose } from "@/lib/bulletin";
+import { alreadyThere, importVaccines } from "@/lib/vaccine-import";
 import { recordView } from "@/lib/record-view";
+import { family } from "@/lib/family";
 import { accountsFor, removeMember, saveMember } from "@/lib/family";
 import { assignPeople, createForOthers, deleteRecord, getRecord, listRecords, logDose, saveRecord, setHabitValue, sniff, TABLES, UserError, type ResourceKey } from "@/lib/records";
 import { REMINDER_TYPES, setReminderState } from "@/lib/reminders";
@@ -188,6 +191,56 @@ export async function saveAction(key: string, id: string | null, link: { type: s
       : k === "habitos" || k === "diario" ? "/bem-estar"
         : k === "medidas" ? `/medicoes?ind=${input.kind}` : `/${k}/${saved}`;
     return { message, to };
+  });
+}
+
+async function uploadedPdf(form: FormData) {
+  const file = form.get("file");
+  if (!(file instanceof File) || !file.size) throw new UserError("Escolhe o PDF do boletim.");
+  if (file.size > 5 * 1024 * 1024) throw new UserError("O ficheiro tem mais de 5 MB.");
+  const data = Buffer.from(await file.arrayBuffer());
+  if (sniff(data) !== "application/pdf") throw new UserError("O boletim tem de ser um PDF.");
+  return { name: file.name, data };
+}
+
+const Doses = z.array(z.object({
+  name: z.string().min(1).max(200),
+  kind: z.enum(["given", "planned", "check"]),
+  date: z.iso.date(),
+  until: z.iso.date().nullable(),
+  doseNumber: z.number().int().min(1).max(50).nullable(),
+})).min(1).max(200);
+
+/** Reads the bulletin for review. Nothing is stored. */
+export async function readBulletinAction(form: FormData) {
+  let review;
+  const result = await run(async () => {
+    const { db, user } = await requireUser();
+    const { person, doses } = parseBulletin(await pdfLines((await uploadedPdf(form)).data), today());
+    const members = await family(db);
+    const plain = (v: string) => v.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().split(" ")[0];
+    const member = members.find((m) => m.id === str(form, "memberId"))
+      ?? members.find((m) => plain(m.name) === plain(person)) ?? members.find((m) => m.userId === user.id)!;
+    review = { person, memberId: member.id, doses, have: await alreadyThere(db, user.id, member.id, doses) };
+  });
+  return { ...result, review: review as { person: string; memberId: string; doses: BulletinDose[]; have: boolean[] } | undefined };
+}
+
+export async function importVaccinesAction(form: FormData): Promise<Result> {
+  return run(async () => {
+    const { db, user } = await requireUser();
+    const member = (await family(db)).find((m) => m.id === str(form, "memberId"));
+    const doses = Doses.safeParse(JSON.parse(str(form, "doses") || "[]"));
+    if (!member || !doses.success) throw new UserError("Não há nada válido para importar.");
+    const pdf = form.has("file") ? await uploadedPdf(form) : null;
+    const count = await importVaccines(db, user.id, member.id, doses.data);
+    if (pdf) {
+      const id = await saveRecord(db, user.id, "documentos",
+        { title: `Boletim de vacinas · ${member.name.split(" ")[0]}`, category: "Certificados de vacinação", date: today() }, { upload: pdf });
+      await assignPeople(db, user.id, "documentos", id, [member.id]);
+    }
+    await auth.audit(db, user.id, "boletim de vacinas importado", `${count} registos`);
+    return { message: `${count} ${count === 1 ? "dose importada" : "doses importadas"}`, to: "/vacinacao" };
   });
 }
 

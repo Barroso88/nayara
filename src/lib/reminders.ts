@@ -24,6 +24,8 @@ export async function allReminders(db: Db, userId: string, today: string, settin
   const add = (type: Reminder["type"], id: string, title: string, date: string, href: string, days = lead, note?: string) => {
     if (!muted.has(type) && daysBetween(today, date) <= days) out.push({ key: `${type}:${id}:${date}`, type, title, date, href, note });
   };
+  const who = await tags(db, userId);
+  const person = (id: string) => who.of("vacinacao", id).map((m) => m.id).join() || who.me.id;
   const load = <K extends Parameters<typeof listRecords>[2]>(k: K) => listRecords(db, userId, k);
   const [apps, exams, events, vaccines, meds, tasks, dates, docs, logs] = await Promise.all([
     load("consultas"), load("exames"), load("eventos"), load("vacinacao"), load("medicacao"),
@@ -46,7 +48,8 @@ export async function allReminders(db: Db, userId: string, today: string, settin
   for (const v of vaccines)
     if (v.nextDoseDate) {
       // A later administration of the same vaccine settles the planned dose.
-      const given = vaccines.some((o) => o.name === v.name && o.date && v.date && o.date > v.date);
+      const since = v.date ?? addDays(v.nextDoseDate, -1);
+      const given = vaccines.some((o) => o.id !== v.id && o.name === v.name && o.date && o.date > since && person(o.id) === person(v.id));
       if (!given) add("vacina", v.id, `Próxima dose prevista: ${v.name}`, v.nextDoseDate, `/vacinacao/${v.id}`, Math.max(lead, 30));
     }
   for (const m of meds) {
@@ -68,7 +71,6 @@ export async function allReminders(db: Db, userId: string, today: string, settin
   }
   for (const d of docs)
     if (d.expiresOn) add("documento", d.id, `${d.title} expira`, d.expiresOn, `/documentos/${d.id}`, Math.max(lead, 30));
-  const who = await tags(db, userId);
   for (const r of out) {
     const [, key, id] = r.href.split("/");
     // Dose reminders link to the list; their medicine is in the reminder key.
