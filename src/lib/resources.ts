@@ -61,7 +61,7 @@ const list: Resource[] = [
       select("status", "Estado", EVENT_STATUS, { initial: "agendado" }),
       select("recurrence", "Repetir", RECURRENCE, { initial: "nunca" }),
       f("recurrenceUntil", "Repetir até", "date"),
-      f("reminderDays", "Lembrar (dias antes)", "number", { min: 0, max: 365 }),
+      f("reminderDays", "Lembrar (dias antes)", "number", { min: 0, max: 365, hint: "Vazio: usa a antecedência das Definições." }),
       f("notes", "Notas", "textarea", secret),
     ],
   },

@@ -37,8 +37,12 @@ export async function allReminders(db: Db, userId: string, today: string, settin
     if (x.date && x.date >= today && (x.status === "agendado" || x.status === "solicitado"))
       add("exame", x.id, x.name, x.date, `/exames/${x.id}`, lead, whenWhere(x.startTime, x.entity));
   for (const e of events)
-    if (e.reminderDays !== null && (e.status === "agendado" || e.status === "reagendado"))
-      for (const d of expand(e, today, addDays(today, e.reminderDays))) add("evento", e.id, e.title, d, `/eventos/${e.id}`, e.reminderDays, whenWhere(e.startTime, e.location));
+    if (e.status === "agendado" || e.status === "reagendado") {
+      // Left empty, the lead time from the settings applies, and only to the next repetition.
+      const days = e.reminderDays ?? lead;
+      const dates = expand(e, today, addDays(today, days));
+      for (const d of e.reminderDays === null ? dates.slice(0, 1) : dates) add("evento", e.id, e.title, d, `/eventos/${e.id}`, days, whenWhere(e.startTime, e.location));
+    }
   for (const v of vaccines)
     if (v.nextDoseDate) {
       // A later administration of the same vaccine settles the planned dose.

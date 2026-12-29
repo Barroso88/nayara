@@ -1,3 +1,4 @@
+import { allReminders } from "@/lib/reminders";
 import { accountsFor, family, own, removeMember, saveMember, tags } from "@/lib/family";
 import { createECDH, createHash, generateKeyPairSync, randomBytes, sign } from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -563,5 +564,17 @@ describe("família", () => {
 
     await removeMember(db, dog.id);
     expect((await tags(db, mae)).names("consultas", hers!.id)).toBe("");
+  });
+});
+
+describe("lembretes de eventos", () => {
+  it("lembra um evento mesmo sem os dias preenchidos; numa repetição, só a próxima", async () => {
+    process.env.ALLOW_REGISTRATION = "true";
+    const { id } = await register(db, { name: "Eva Eventos", email: "eventos@example.test", password: "palavra-passe-11" });
+    const tomorrow = addDays(today(), 1);
+    await saveRecord(db, id, "eventos", { title: "Dentista", category: "Consulta dentária", date: tomorrow });
+    await saveRecord(db, id, "eventos", { title: "Ginásio", category: "Pessoal", date: today(), recurrence: "diária" });
+    const list = await allReminders(db, id, today(), {});
+    expect(list.map((r) => [r.title, r.date])).toEqual([["Ginásio", today()], ["Dentista", tomorrow]]);
   });
 });
