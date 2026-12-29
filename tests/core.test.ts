@@ -1,3 +1,4 @@
+import { between, categories, deleteCategory, exportExpenses, importExpenses, repeatDue, saveExpense, toCents, deleteExpense } from "@/lib/expenses";
 import { parseBulletin } from "@/lib/bulletin";
 import { alreadyThere, importVaccines } from "@/lib/vaccine-import";
 import { allReminders } from "@/lib/reminders";
@@ -612,5 +613,28 @@ describe("boletim de vacinas", () => {
     const me = members.find((m) => m.userId === id)!;
     expect(await alreadyThere(db, id, me.id, chosen)).not.toContain(true);
     await removeMember(db, child.id);
+  });
+});
+
+describe("despesas", () => {
+  it("lê valores, lembra a loja, repete por mês e repõe de uma cópia", async () => {
+    expect([toCents("86,35"), toCents("1.482,60 €"), toCents("12.5")]).toEqual([8635, 148260, 1250]);
+    expect(() => toCents("-3")).toThrow();
+    const cats = await categories(db);
+    const shop = cats.find((c) => c.name === "Supermercado")!;
+    const base = { categoryId: shop.id, amount: "10", detail: "Mercearia Inventada", note: "teste", date: "2031-01-31", paidBy: "", monthly: true };
+    const id = await saveExpense(db, base);
+    expect((await categories(db)).find((c) => c.id === shop.id)!.options).toContain("Mercearia Inventada");
+    await repeatDue(db, "2031-03-15");
+    await repeatDue(db, "2031-03-15");
+    const rows = await between(db, "2031-01", "2031-03");
+    expect(rows.map((r) => [r.date, r.repeatDay, r.note])).toEqual([["2031-03-31", 31, "teste"], ["2031-02-28", null, "teste"], ["2031-01-31", null, "teste"]]);
+    await expect(deleteCategory(db, shop.id)).rejects.toThrow("despesas");
+    const copy = await exportExpenses(db);
+    await deleteExpense(db, id);
+    await importExpenses(db, copy);
+    await importExpenses(db, copy);
+    expect(await between(db, "2031-01", "2031-03")).toHaveLength(3);
+    for (const r of rows) await deleteExpense(db, r.id);
   });
 });

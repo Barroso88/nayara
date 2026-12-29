@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Activity, Bell, CalendarDays, ClipboardPlus, FileText, ShieldCheck, Flower2, Heart, HeartPulse, Home, LayoutDashboard, LogOut, MoreHorizontal, Pill, Plus, Settings, Syringe, UserRound, Users, X } from "lucide-react";
+import { Activity, Bell, CalendarDays, ClipboardPlus, FileText, ShieldCheck, Flower2, Heart, HeartPulse, Home, LayoutDashboard, LogOut, MoreHorizontal, Pill, Plus, Settings, Syringe, UserRound, Users, Wallet, X } from "lucide-react";
 import { logoutAction } from "@/app/actions";
 import { Lotus, Mountain } from "./art";
 import { GlobalSearch } from "./client";
@@ -23,12 +23,13 @@ const NAV = [
   ["/documentos", "Documentos", FileText, []],
   ["/bem-estar", "Bem-estar", HeartPulse, ["/diario", "/habitos"]],
   ["/tarefas", "Gestão Pessoal", Users, ["/listas", "/datas", "/notas"]],
+  ["/despesas", "Despesas", Wallet, []],
   ["/definicoes", "Definições", Settings, []],
 ] as const;
 
 const ADD = [
   ["/eventos/novo", "Evento"], ["/consultas/novo", "Consulta"], ["/medidas/novo", "Medição"],
-  ["/medicacao/novo", "Medicamento"], ["/tarefas/novo", "Tarefa"], ["/documentos/novo", "Documento"],
+  ["/medicacao/novo", "Medicamento"], ["/tarefas/novo", "Tarefa"], ["/documentos/novo", "Documento"], ["/despesas/nova", "Despesa"],
 ] as const;
 
 function Brand({ name, male, className = "" }: { name: string; male: boolean; className?: string }) {

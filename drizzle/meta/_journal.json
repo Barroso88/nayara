@@ -50,6 +50,13 @@
       "when": 1798504575547,
       "tag": "0006_stormy_james_howlett",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798509793972,
+      "tag": "0007_good_metal_master",
+      "breakpoints": true
     }
   ]
 }

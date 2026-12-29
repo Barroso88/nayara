@@ -392,3 +392,25 @@ export const pregnancies = pgTable("pregnancies", {
   professional: text("professional"),
   notes: text("notes"),
 });
+
+/** Household spending, common to every account of this app. Amounts are in cents. */
+export const expenseCategories = pgTable("expense_categories", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull().unique(),
+  detailLabel: text("detail_label").notNull(),
+  options: jsonb("options").$type<string[]>().notNull().default([]),
+  budget: integer("budget"),
+  createdAt: ts("created_at").notNull().defaultNow(),
+});
+
+export const expenses = pgTable("expenses", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  categoryId: uuid("category_id").notNull().references(() => expenseCategories.id, { onDelete: "cascade" }),
+  cents: integer("cents").notNull(),
+  detail: text("detail"),
+  note: text("note"), // encrypted
+  date: day("date").notNull(),
+  paidBy: uuid("paid_by").references(() => familyMembers.id, { onDelete: "set null" }),
+  repeatDay: integer("repeat_day"), // set while this is the latest of a monthly expense
+  createdAt: ts("created_at").notNull().defaultNow(),
+}, (t) => [index("expenses_date").on(t.date)]);

@@ -18,6 +18,7 @@ import * as passkey from "@/lib/passkeys";
 import type { AuthenticationResponseJSON, RegistrationResponseJSON } from "@simplewebauthn/server";
 import { parseBulletin, pdfLines, type BulletinDose } from "@/lib/bulletin";
 import { alreadyThere, importVaccines } from "@/lib/vaccine-import";
+import { deleteCategory, deleteExpense, saveCategory, saveExpense } from "@/lib/expenses";
 import { recordView } from "@/lib/record-view";
 import { family } from "@/lib/family";
 import { accountsFor, removeMember, saveMember } from "@/lib/family";
@@ -241,6 +242,45 @@ export async function importVaccinesAction(form: FormData): Promise<Result> {
     }
     await auth.audit(db, user.id, "boletim de vacinas importado", `${count} registos`);
     return { message: `${count} ${count === 1 ? "dose importada" : "doses importadas"}`, to: "/vacinacao" };
+  });
+}
+
+export async function saveExpenseAction(form: FormData): Promise<Result> {
+  return run(async () => {
+    const { db, user } = await requireUser();
+    const id = str(form, "id");
+    await saveExpense(db, {
+      categoryId: str(form, "categoryId"), amount: str(form, "amount"), detail: str(form, "detail"), note: str(form, "note"),
+      date: str(form, "date"), paidBy: str(form, "paidBy"), monthly: form.has("monthly"),
+    }, id ? z.uuid().parse(id) : undefined);
+    await auth.audit(db, user.id, id ? "despesa alterada" : "despesa registada");
+    return { to: `/despesas?mes=${str(form, "date").slice(0, 7)}` };
+  });
+}
+
+export async function deleteExpenseAction(id: string): Promise<Result> {
+  return run(async () => {
+    const { db, user } = await requireUser();
+    await deleteExpense(db, z.uuid().parse(id));
+    await auth.audit(db, user.id, "despesa eliminada");
+    return { message: "Despesa eliminada", to: "/despesas" };
+  });
+}
+
+export async function saveCategoryAction(form: FormData): Promise<Result> {
+  return run(async () => {
+    const { db } = await requireUser();
+    const id = str(form, "id");
+    await saveCategory(db, { name: str(form, "name"), detailLabel: str(form, "detailLabel"), options: str(form, "options"), budget: str(form, "budget") }, id ? z.uuid().parse(id) : undefined);
+  });
+}
+
+export async function deleteCategoryAction(id: string): Promise<Result> {
+  return run(async () => {
+    const { db, user } = await requireUser();
+    await deleteCategory(db, z.uuid().parse(id));
+    await auth.audit(db, user.id, "categoria de despesas eliminada");
+    return { message: "Categoria eliminada", to: "/despesas" };
   });
 }
 

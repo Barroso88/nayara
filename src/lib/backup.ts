@@ -5,6 +5,7 @@ import type { Db } from "@/db";
 import * as s from "@/db/schema";
 import { decryptBytes, decryptText, encryptBytes, encryptText } from "./crypto";
 import { exportEntries, importEntries } from "./cycle";
+import { exportExpenses, importExpenses } from "./expenses";
 import { family, tags } from "./family";
 import { addMonths, today } from "./format";
 import { RESOURCES } from "./resources";
@@ -24,6 +25,7 @@ export async function exportData(db: Db, userId: string) {
     });
   }
   data.ciclo = await exportEntries(db, userId);
+  const despesas = await exportExpenses(db);
   const who = await tags(db, userId);
   data.paraQuem = (await db.select().from(s.recordPeople).where(eq(s.recordPeople.userId, userId)))
     .map((r) => ({ key: r.key, recordId: r.recordId, name: who.members.find((m) => m.id === r.memberId)!.name }));
@@ -34,6 +36,7 @@ export async function exportData(db: Db, userId: string) {
     app: "minha-vida", version: 1, exportedAt: new Date().toISOString(),
     profile: { ...rest, photo: photo ? photo.toString("base64") : null },
     data,
+    despesas,
     files: blobs.map((b) => ({ documentId: b.documentId, data: decryptBytes(b.data).toString("base64") })),
   };
 }
@@ -78,6 +81,7 @@ export async function importData(db: Db, userId: string, backup: any) {
           await tx.insert(s.recordPeople).values({ userId, key: r.key, recordId: r.recordId, memberId: member.id }).onConflictDoNothing();
       }
     }
+    if (backup.despesas) await importExpenses(tx as unknown as Db, backup.despesas);
     // Copies made before the cycle module existed leave those entries untouched.
     if (Array.isArray(backup.data.ciclo)) await importEntries(tx as unknown as Db, userId, backup.data.ciclo);
     const docs = new Set((backup.data.documentos ?? []).map((r: any) => r.id));
