@@ -16,6 +16,7 @@ import { cycleData, deleteAllCycleData, deleteEntry, saveDay, savePeriod } from 
 import { APP_NAME, addDays, COMMON_THEMES, FEMALE_THEMES, fmtDate, MALE_THEMES, today, firstName } from "@/lib/format";
 import * as passkey from "@/lib/passkeys";
 import type { AuthenticationResponseJSON, RegistrationResponseJSON } from "@simplewebauthn/server";
+import { recordView } from "@/lib/record-view";
 import { accountsFor, removeMember, saveMember } from "@/lib/family";
 import { assignPeople, createForOthers, deleteRecord, getRecord, listRecords, logDose, saveRecord, setHabitValue, sniff, TABLES, UserError, type ResourceKey } from "@/lib/records";
 import { REMINDER_TYPES, setReminderState } from "@/lib/reminders";
@@ -188,6 +189,11 @@ export async function saveAction(key: string, id: string | null, link: { type: s
         : k === "medidas" ? `/medicoes?ind=${input.kind}` : `/${k}/${saved}`;
     return { message, to };
   });
+}
+
+export async function viewRecordAction(key: string, id: string) {
+  const { db, user, settings } = await requireUser();
+  return recordView(db, user.id, settings, key, id);
 }
 
 export async function memberAction(id: string | null, _: Result | null, form: FormData): Promise<Result> {
