@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { RecordForm } from "@/components/record-form";
 import { PageHeader } from "@/components/ui";
+import { family, forPeople, peopleIds } from "@/lib/family";
 import { unitFor } from "@/lib/format";
 import { getRecord, happenings, type AnyRow, type ResourceKey, sharing } from "@/lib/records";
 import { RESOURCES, SHAREABLE } from "@/lib/resources";
@@ -24,12 +25,14 @@ export default async function Edit({ params }: { params: Promise<{ recurso: stri
   if (row.linkedType) values.associado = `${row.linkedType}:${row.linkedId}`;
   const links = key === "documentos" ? await happenings(db, user.id) : undefined;
   const people = SHAREABLE.includes(key) ? (await sharing(db, user.id, key as ResourceKey, id)).others : [];
+  const members = forPeople(key) ? await family(db) : [];
+  const about = await peopleIds(db, user.id, key, id);
   return (
     <div className="mx-auto max-w-2xl">
       <PageHeader title={`Editar ${r.singular.toLowerCase()}`}>
         <Link href={`/${key}/${id}`} className="btn">Cancelar</Link>
       </PageHeader>
-      <RecordForm resource={key} id={id} values={values} links={links} people={people} />
+      <RecordForm resource={key} id={id} values={values} links={links} people={people} family={members} about={about} />
     </div>
   );
 }

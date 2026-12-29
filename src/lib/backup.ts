@@ -5,6 +5,7 @@ import type { Db } from "@/db";
 import * as s from "@/db/schema";
 import { decryptBytes, decryptText, encryptBytes, encryptText } from "./crypto";
 import { exportEntries, importEntries } from "./cycle";
+import { family, tags } from "./family";
 import { addMonths, today } from "./format";
 import { RESOURCES } from "./resources";
 import { sniff, TABLES, UserError, type ResourceKey } from "./records";
@@ -23,6 +24,9 @@ export async function exportData(db: Db, userId: string) {
     });
   }
   data.ciclo = await exportEntries(db, userId);
+  const who = await tags(db, userId);
+  data.paraQuem = (await db.select().from(s.recordPeople).where(eq(s.recordPeople.userId, userId)))
+    .map((r) => ({ key: r.key, recordId: r.recordId, name: who.members.find((m) => m.id === r.memberId)!.name }));
   const ids = data.documentos!.map((d) => d.id);
   const blobs = ids.length ? await db.select().from(s.documentBlobs).where(inArray(s.documentBlobs.documentId, ids)) : [];
   const { userId: _u, photo, ...rest } = profile!;
@@ -61,6 +65,17 @@ export async function importData(db: Db, userId: string, backup: any) {
         if (row.medicationId && !meds.has(row.medicationId)) continue;
         if (row.habitId && !habits.has(row.habitId)) continue;
         await tx.insert(table).values({ ...revive(row), userId });
+      }
+    }
+    // Who each record is about is matched to the family by name.
+    if (Array.isArray(backup.data.paraQuem)) {
+      await tx.delete(s.recordPeople).where(eq(s.recordPeople.userId, userId));
+      const members = await family(tx as unknown as Db);
+      const came = new Set(Object.keys(TABLES).flatMap((key) => (backup.data[key] ?? []).map((r: any) => `${key}:${r.id}`)));
+      for (const r of backup.data.paraQuem) {
+        const member = members.find((m) => m.name === r.name);
+        if (member && came.has(`${r.key}:${r.recordId}`))
+          await tx.insert(s.recordPeople).values({ userId, key: r.key, recordId: r.recordId, memberId: member.id }).onConflictDoNothing();
       }
     }
     // Copies made before the cycle module existed leave those entries untouched.

@@ -5,6 +5,7 @@ import { z } from "zod";
 import type { Db } from "@/db";
 import * as s from "@/db/schema";
 import { audit } from "./auth";
+import { peopleIds, setPeople } from "./family";
 import { decryptText, encryptBytes, encryptText } from "./crypto";
 import { addDays, addMonths, MEASURES, unitFor, type MeasureKind } from "./format";
 import { RESOURCES, type Field, type Resource, SHAREABLE } from "./resources";
@@ -176,6 +177,8 @@ async function writeRecord(db: Db, userId: string, key: ResourceKey, input: Reco
     if (key === "tarefas" && row.status === "concluída" && current?.status !== "concluída" && row.recurrence !== "nunca" && row.dueDate) {
       const { id: _id, createdAt: _c, updatedAt: _u, ...copy } = row;
       [{ id: next }] = await tx.insert(s.tasks).values({ ...copy, status: "por fazer", dueDate: nextDate(row.dueDate, row.recurrence) }).returning({ id: s.tasks.id });
+      const who = await peopleIds(tx as unknown as Db, userId, key, row.id);
+      if (who.length) await tx.insert(s.recordPeople).values(who.map((memberId) => ({ userId, key, recordId: next!, memberId })));
       await tx.update(s.tasks).set({ recurrence: "nunca" }).where(scoped(key, userId, row.id));
     }
     return { id: row.id as string, next };
@@ -202,6 +205,7 @@ async function removeRecord(db: Db, userId: string, key: ResourceKey, id: string
   if (!(await getRecord(db, userId, key, id))) throw new UserError("Registo não encontrado.");
   await db.delete(table(key)).where(scoped(key, userId, id));
   await db.delete(s.sharedRecords).where(shared(userId, key, id));
+  await setPeople(db, userId, key, id, []);
   if (RESOURCES[key]!.attachments)
     // Documents outlive what they were filed under: they just become unassociated.
     await db.update(s.documents).set({ linkedType: null, linkedId: null })
@@ -276,13 +280,22 @@ const shared = (userId: string, key: ResourceKey, recordId: string) =>
 async function peersOf(db: Db, userId: string, key: ResourceKey, recordId: string) {
   const [own] = await db.select().from(s.sharedRecords).where(shared(userId, key, recordId));
   if (!own) return [];
-  return db.select().from(s.sharedRecords).where(and(eq(s.sharedRecords.groupId, own.groupId), ne(s.sharedRecords.userId, userId)));
+  const peers = await db.select().from(s.sharedRecords).where(and(eq(s.sharedRecords.groupId, own.groupId), ne(s.sharedRecords.userId, userId)));
+  const alive = await Promise.all(peers.map((p) => getRecord(db, p.userId, key, p.recordId)));
+  return peers.filter((_, i) => alive[i]);
 }
 
 async function link(db: Db, key: ResourceKey, members: { userId: string; recordId: string }[]) {
   if (members.length < 2) return;
   const groupId = randomUUID();
   await db.insert(s.sharedRecords).values(members.map((m) => ({ ...m, key, groupId })));
+}
+
+/** Says who a record is about, in every account that shares it. */
+export async function assignPeople(db: Db, userId: string, key: ResourceKey, recordId: string, memberIds: string[]) {
+  if (!(await getRecord(db, userId, key, recordId))) throw new UserError("Registo não encontrado.");
+  await setPeople(db, userId, key, recordId, memberIds);
+  for (const peer of await peersOf(db, userId, key, recordId)) await setPeople(db, peer.userId, key, peer.recordId, memberIds);
 }
 
 /** The other accounts, split by whether they already have this record. */

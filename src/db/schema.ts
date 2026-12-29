@@ -50,6 +50,23 @@ export const pushSubscriptions = pgTable("push_subscriptions", {
   createdAt: ts("created_at").notNull().defaultNow(),
 });
 
+/** The household. Members may or may not have an account (a child, a pet). */
+export const familyMembers = pgTable("family_members", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  role: text("role").notNull().default(""),
+  userId: uuid("user_id").unique().references(() => users.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Who each record is about. No rows means it is general. */
+export const recordPeople = pgTable("record_people", {
+  userId: owner(),
+  key: text("key").notNull(),
+  recordId: uuid("record_id").notNull(),
+  memberId: uuid("member_id").notNull().references(() => familyMembers.id, { onDelete: "cascade" }),
+}, (t) => [unique("record_people_once").on(t.userId, t.key, t.recordId, t.memberId)]);
+
 /** Copies of one record kept in several accounts: rows with the same group change together. */
 export const sharedRecords = pgTable("shared_records", {
   groupId: uuid("group_id").notNull(),

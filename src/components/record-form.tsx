@@ -4,11 +4,13 @@ import { saveAction } from "@/app/actions";
 import { RESOURCES } from "@/lib/resources";
 import { ActionForm } from "./client";
 
-export function RecordForm({ resource, id = null, link = null, values, submit, links, people = [] }: {
+export function RecordForm({ resource, id = null, link = null, values, submit, links, people = [], family = [], about = [] }: {
   resource: string; id?: string | null; link?: { type: string; id: string } | null; values: Record<string, string>; submit?: string;
   links?: { value: string; group: string; title: string; date: string | null }[];
   /** Accounts that can receive a copy of a new record. */
   people?: { id: string; name: string }[];
+  /** Household members, and the ids of those the record is about. */
+  family?: { id: string; name: string; role: string }[]; about?: string[];
 }) {
   const r = RESOURCES[resource]!;
   const current = link ? `${link.type}:${link.id}` : values.associado ?? "";
@@ -54,9 +56,24 @@ export function RecordForm({ resource, id = null, link = null, values, submit, l
           </div>
         );
       })}
+      {family.length > 0 && (
+        <fieldset className="sm:col-span-2">
+          <legend className="label">Para quem</legend>
+          <input type="hidden" name="comPessoas" value="1" />
+          <div className="flex flex-wrap gap-2">
+            {family.map((m) => (
+              <label key={m.id} className="btn btn-sm has-checked:!border-sage-deep has-checked:!bg-sage-soft">
+                <input type="checkbox" name="paraQuem" value={m.id} defaultChecked={about.includes(m.id)} className="size-4 accent-[var(--sage-deep)]" />
+                {m.name.split(" ")[0]}
+              </label>
+            ))}
+          </div>
+          <p className="mt-1 text-xs text-muted">Sem escolher ninguém, é geral.</p>
+        </fieldset>
+      )}
       {people.length > 0 && (
         <fieldset className="sm:col-span-2">
-          <legend className="label">{id ? "Partilhar com" : "Criar também para"}</legend>
+          <legend className="label">{id ? "Partilhar com" : "Aparece também na conta de"}</legend>
           {people.map((p) => (
             <label key={p.id} className="mr-4 inline-flex items-center gap-2 py-1 text-sm">
               <input type="checkbox" name="tambem" value={p.id} className="size-4 accent-[var(--sage-deep)]" />

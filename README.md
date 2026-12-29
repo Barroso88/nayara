@@ -15,6 +15,10 @@ Módulo opcional: só recolhe dados depois de ativado. Calendário de períodos,
 - As estimativas não são método contracetivo nem diagnóstico.
 - Exportação em `/api/exportar?formato=ciclo` e eliminação total no próprio módulo. A agenda em `.ics` nunca inclui dados do ciclo.
 
+## Família
+
+Em **Definições → A minha família** criam-se os membros (nome e função), com ou sem conta; a família é comum a todas as contas. Cada registo pode indicar **Para quem** é (nenhum escolhido = geral), as listas filtram por pessoa e as medições de cada um ficam em gráficos separados.
+
 ## Criar para várias contas
 
 Ao criar uma consulta, exame, evento, tarefa, vacina, medicamento ou data importante, pode escolher-se **Criar também para** as outras contas da app, sem convite; num registo já existente, ao editar, **Partilhar com**. Os registos ficam ligados: alterar, concluir, apagar ou registar uma toma numa conta muda também na outra (os documentos anexados não são partilhados). Quem tiver conta consegue acrescentar registos às outras, por isso limita quem entra, por exemplo com o Cloudflare Access.

@@ -1,4 +1,5 @@
 import type { Db } from "@/db";
+import { tags } from "./family";
 import { daysBetween, parseDay } from "./format";
 import { listRecords, nextDate } from "./records";
 
@@ -60,6 +61,7 @@ export async function occurrences(db: Db, userId: string, from: string, to: stri
     listRecords(db, userId, "consultas"),
     listRecords(db, userId, "exames"),
   ]);
+  const who = await tags(db, userId);
   const out: Occurrence[] = [];
   for (const e of events)
     for (const date of expand(e, from, to))
@@ -78,6 +80,10 @@ export async function occurrences(db: Db, userId: string, from: string, to: stri
         date: x.date, start: x.startTime, end: null, location: x.entity,
         status: x.status === "realizado" || x.status === "resultado disponível" ? "concluído" : "agendado",
       });
+  for (const o of out) {
+    const names = who.names(o.source, o.id);
+    if (names) o.title += ` · ${names}`;
+  }
   return out.sort((a, b) => a.date.localeCompare(b.date) || (a.start ?? "").localeCompare(b.start ?? ""));
 }
 

@@ -4,6 +4,7 @@ import { Download, Paperclip, Pencil, Trash2 } from "lucide-react";
 import { deleteAction } from "@/app/actions";
 import { ActionButton } from "@/components/client";
 import { Card, Fact, PageHeader, Row } from "@/components/ui";
+import { tags } from "@/lib/family";
 import { fmtDate, fmtMeasure } from "@/lib/format";
 import { getRecord, listRecords, sharing, type AnyRow, type ResourceKey } from "@/lib/records";
 import { optionLabel, RESOURCES, type Field } from "@/lib/resources";
@@ -28,6 +29,7 @@ export default async function Detail({ params }: { params: Promise<{ recurso: st
   const title = key === "medidas" ? optionLabel(r.fields[0], row.kind) : r.title === "date" ? fmtDate(row.date, settings.dateFormat) : String(row[r.title]);
   const attached = r.attachments ? (await listRecords(db, user.id, "documentos")).filter((d) => d.linkedType === key && d.linkedId === id) : [];
   const partners = (await sharing(db, user.id, key as ResourceKey, id)).with.map((p) => p.name).join(" e ");
+  const about = (await tags(db, user.id)).names(key, id);
   const parent = key === "eventos" ? "/agenda" : key === "medidas" ? `/medicoes?ind=${row.kind}` : key === "habitos" || key === "diario" ? "/bem-estar" : `/${key}`;
   const skip = new Set(["file", r.title === "date" ? "" : r.title, ...(key === "medidas" ? ["kind", "value2"] : [])]);
 
@@ -59,6 +61,7 @@ export default async function Detail({ params }: { params: Promise<{ recurso: st
 
       <Card>
         <dl className="grid gap-4 sm:grid-cols-2">
+          {about && <div className="sm:col-span-2"><Fact label="Para quem" value={about} /></div>}
           {r.fields.filter((f) => !skip.has(f.name)).map((f) => (
             <div key={f.name} className={f.wide ? "sm:col-span-2" : ""}><Fact label={key === "medidas" && f.name === "value" ? "Valor" : f.label} value={show(f)} /></div>
           ))}

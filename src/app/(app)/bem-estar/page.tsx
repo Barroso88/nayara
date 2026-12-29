@@ -8,6 +8,7 @@ import { RecordForm } from "@/components/record-form";
 import { Card, Empty, PageHeader } from "@/components/ui";
 import { habitLogs } from "@/db/schema";
 import { addDays, addMonths, fmtLongDay, parseDay, today } from "@/lib/format";
+import { own } from "@/lib/family";
 import { listRecords } from "@/lib/records";
 import { MOODS } from "@/lib/resources";
 import { requireUser } from "@/lib/session";
@@ -22,7 +23,7 @@ export default async function Wellness({ searchParams }: { searchParams: Promise
   const { mes } = await searchParams;
   const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(mes ?? "") ? mes! : now.slice(0, 7);
   const [entries, habits, logs] = await Promise.all([
-    listRecords(db, user.id, "diario"), listRecords(db, user.id, "habitos"),
+    listRecords(db, user.id, "diario").then((r) => own(db, user.id, "diario", r)), listRecords(db, user.id, "habitos").then((r) => own(db, user.id, "habitos", r)),
     db.select().from(habitLogs).where(eq(habitLogs.userId, user.id)),
   ]);
   const todays = entries.find((e) => e.date === now);

@@ -16,7 +16,8 @@ import { cycleData, deleteAllCycleData, deleteEntry, saveDay, savePeriod } from 
 import { APP_NAME, addDays, COMMON_THEMES, FEMALE_THEMES, fmtDate, MALE_THEMES, today, firstName } from "@/lib/format";
 import * as passkey from "@/lib/passkeys";
 import type { AuthenticationResponseJSON, RegistrationResponseJSON } from "@simplewebauthn/server";
-import { createForOthers, deleteRecord, getRecord, listRecords, logDose, saveRecord, setHabitValue, sniff, TABLES, UserError, type ResourceKey } from "@/lib/records";
+import { removeMember, saveMember } from "@/lib/family";
+import { assignPeople, createForOthers, deleteRecord, getRecord, listRecords, logDose, saveRecord, setHabitValue, sniff, TABLES, UserError, type ResourceKey } from "@/lib/records";
 import { REMINDER_TYPES, setReminderState } from "@/lib/reminders";
 import { optionLabel, RESOURCES } from "@/lib/resources";
 import { requireUser, SESSION_COOKIE, SEX_COOKIE } from "@/lib/session";
@@ -172,6 +173,7 @@ export async function saveAction(key: string, id: string | null, link: { type: s
     const people = await createForOthers(db, user.id, k, saved, input, form.getAll("tambem").map(String));
     for (const p of people) await auth.audit(db, p.id, "registo criado por outra conta", k);
     if (people.length) message += `${id ? " e partilhadas com" : " para ti e para"} ${people.map((p) => firstName(p.name)).join(" e ")}`;
+    if (form.has("comPessoas")) await assignPeople(db, user.id, k, saved, form.getAll("paraQuem").map(String));
     // Warn about overlapping times without blocking the save.
     const date = String(input.date ?? "");
     if ((k === "eventos" || k === "consultas" || k === "exames") && date && input.startTime) {
@@ -183,6 +185,24 @@ export async function saveAction(key: string, id: string | null, link: { type: s
       : k === "habitos" || k === "diario" ? "/bem-estar"
         : k === "medidas" ? `/medicoes?ind=${input.kind}` : `/${k}/${saved}`;
     return { message, to };
+  });
+}
+
+export async function memberAction(id: string | null, _: Result | null, form: FormData): Promise<Result> {
+  return run(async () => {
+    const { db, user } = await requireUser();
+    await saveMember(db, Object.fromEntries(form), id ?? undefined);
+    await auth.audit(db, user.id, id ? "membro da família alterado" : "membro da família adicionado");
+    return { message: id ? "Alterações guardadas" : "Membro adicionado" };
+  });
+}
+
+export async function removeMemberAction(id: string): Promise<Result> {
+  return run(async () => {
+    const { db, user } = await requireUser();
+    await removeMember(db, id);
+    await auth.audit(db, user.id, "membro da família removido");
+    return { message: "Removido" };
   });
 }
 

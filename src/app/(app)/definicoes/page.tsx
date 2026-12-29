@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { desc, eq } from "drizzle-orm";
 import { Download } from "lucide-react";
-import { credentialsAction, deleteAccountAction, demoAction, passkeyRemoveAction, profileAction, restoreAction, revokeSessionAction, settingsAction } from "@/app/actions";
+import { credentialsAction, deleteAccountAction, demoAction, memberAction, removeMemberAction, passkeyRemoveAction, profileAction, restoreAction, revokeSessionAction, settingsAction } from "@/app/actions";
 import { ActionButton, ActionForm, PasskeyActivate, ThemePicker } from "@/components/client";
 import { Card, PageHeader } from "@/components/ui";
+import { family, ROLES } from "@/lib/family";
 import { auditLogs, passkeys, sessions } from "@/db/schema";
 import { PushSettings } from "@/components/push";
 import { vapidKeys } from "@/lib/push";
@@ -39,6 +40,15 @@ export default async function SettingsPage() {
     </div>
   );
 
+  const members = await family(db);
+  const memberFields = (uid: string, name: string, role: string) => (
+    <>
+      <label className="label !mb-0" htmlFor={`m-${uid}-n`}>Nome</label>
+      <input id={`m-${uid}-n`} name="name" defaultValue={name} required maxLength={80} className="input" />
+      <label className="label !mb-0" htmlFor={`m-${uid}-f`}>Função</label>
+      <input id={`m-${uid}-f`} name="role" defaultValue={role} list="funcoes" maxLength={40} placeholder="Pai, Mãe, Filha, Cadela…" className="input" />
+    </>
+  );
   return (
     <>
       <PageHeader title="Definições" intro="A aplicação à tua maneira. Idioma: Português (Portugal).">
@@ -56,6 +66,33 @@ export default async function SettingsPage() {
             {input("photo", "Fotografia (até 10 MB)", "file", undefined, { accept: "image/png,image/jpeg,image/webp" })}
             {profile.photo && <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="removePhoto" className="size-4 accent-[var(--sage-deep)]" />Remover a fotografia atual</label>}
           </ActionForm>
+        </Card>
+
+        <Card title="A minha família">
+          <ul>
+            {members.map((m) => (
+              <li key={m.id} className="border-b border-line last:border-0">
+                <details>
+                  <summary className="flex cursor-pointer items-center justify-between gap-2 py-2 text-sm">
+                    <span><strong>{m.name}</strong>{m.role && <span className="text-muted"> · {m.role}</span>}</span>
+                    <span className="text-xs text-muted">{m.userId ? "tem conta · " : ""}editar</span>
+                  </summary>
+                  <ActionForm action={memberAction.bind(null, m.id)} className="grid gap-2 pb-2">
+                    {memberFields(m.id, m.name, m.role)}
+                  </ActionForm>
+                  {!m.userId && <ActionButton className="btn btn-sm btn-danger mb-3" confirm={`Remover ${m.name} da família? Os registos ficam, sem essa indicação.`} action={removeMemberAction.bind(null, m.id)}>Remover</ActionButton>}
+                </details>
+              </li>
+            ))}
+          </ul>
+          <details className="mt-3">
+            <summary className="btn btn-sm cursor-pointer">+ Adicionar membro</summary>
+            <ActionForm action={memberAction.bind(null, null)} submit="Adicionar" className="mt-2 grid gap-2">
+              {memberFields("novo", "", "")}
+            </ActionForm>
+          </details>
+          <datalist id="funcoes">{ROLES.map((r) => <option key={r} value={r} />)}</datalist>
+          <p className="mt-3 text-xs text-muted">A família é comum a todas as contas desta aplicação.</p>
         </Card>
 
         <Card title="Preferências">

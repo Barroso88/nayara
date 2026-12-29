@@ -9,6 +9,7 @@ import { habitLogs } from "@/db/schema";
 import { analyze, cycleData, SYMPTOMS } from "@/lib/cycle";
 import { CATEGORY_COLOR, occKey, occurrences, type Occurrence } from "@/lib/agenda";
 import { addDays, daysBetween, fmtDate, fmtLongDay, fmtMeasure, fmtNumber, today, unitFor } from "@/lib/format";
+import { own } from "@/lib/family";
 import { listRecords } from "@/lib/records";
 import { activeReminders } from "@/lib/reminders";
 import { MOODS } from "@/lib/resources";
@@ -27,11 +28,11 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const [year, tasks, measures, meds, vaccines, diary, habits, logs, reminders] = await Promise.all([
     occurrences(db, user.id, now, addDays(now, 365)),
     listRecords(db, user.id, "tarefas"),
-    listRecords(db, user.id, "medidas"),
-    listRecords(db, user.id, "medicacao"),
-    listRecords(db, user.id, "vacinacao"),
-    listRecords(db, user.id, "diario"),
-    listRecords(db, user.id, "habitos"),
+    listRecords(db, user.id, "medidas").then((r) => own(db, user.id, "medidas", r)),
+    listRecords(db, user.id, "medicacao").then((r) => own(db, user.id, "medicacao", r)),
+    listRecords(db, user.id, "vacinacao").then((r) => own(db, user.id, "vacinacao", r)),
+    listRecords(db, user.id, "diario").then((r) => own(db, user.id, "diario", r)),
+    listRecords(db, user.id, "habitos").then((r) => own(db, user.id, "habitos", r)),
     db.select().from(habitLogs).where(eq(habitLogs.userId, user.id)),
     activeReminders(db, user.id, now, settings),
   ]);

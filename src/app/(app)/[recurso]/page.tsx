@@ -3,6 +3,7 @@ import Link from "next/link";
 import { MoreVertical, Stethoscope, Smile, TestTube } from "lucide-react";
 import { Bubble } from "@/components/art";
 import { Card, Empty, NewButton, PageHeader, Row, Tabs, type Section } from "@/components/ui";
+import { forPeople, tags } from "@/lib/family";
 import { fmtDate, fmtMeasure } from "@/lib/format";
 import { listRecords, type AnyRow, type ResourceKey } from "@/lib/records";
 import { optionLabel, RESOURCES, type Resource } from "@/lib/resources";
@@ -33,7 +34,10 @@ export default async function List({ params, searchParams }: {
   const date = (v: string) => fmtDate(v, settings.dateFormat);
 
   const q = norm(p.q ?? "");
+  const who = await tags(db, user.id);
+  const chosen = forPeople(key) ? who.members.find((m) => m.id === p.quem) : undefined;
   const shown = rows
+    .filter((row) => !chosen || who.concerns(key, row.id, chosen.id))
     .filter((row) => r.filters.every((f) => !p[f] || String(row[f]) === p[f]))
     .filter((row) => !q || norm(r.fields.map((f) => label(row, f.name)).join(" ")).includes(q))
     .sort((a, b) => {
@@ -51,6 +55,7 @@ export default async function List({ params, searchParams }: {
         </span>
       }
       detail={[
+        who.names(key, row.id),
         r.date && r.date !== r.title && row[r.date] ? date(row[r.date]) : "",
         ...r.subtitle.filter((n) => !(key === "listas" && n === "list")).map((n) => label(row, n)),
       ].filter(Boolean).join(" · ")}
@@ -67,7 +72,7 @@ export default async function List({ params, searchParams }: {
         <Link href={`/${key}/${row.id}`} className="min-w-0 flex-1 hover:text-sage-deep">
           <span className="block text-sm font-bold">{title}</span>
           <span className="block text-xs">{row.date ? `${date(row.date)}${row.startTime ? ` • ${row.startTime}` : ""}` : "Sem data"}</span>
-          <span className="block truncate text-xs text-muted">{(exam ? row.entity : row.clinic) ?? ""}</span>
+          <span className="block truncate text-xs text-muted">{[who.names(key, row.id), exam ? row.entity : row.clinic].filter(Boolean).join(" · ")}</span>
         </Link>
         <span className="chip mt-1 first-letter:uppercase">{row.status}</span>
         <Link href={`/${key}/${row.id}/editar`} aria-label={`Editar ${title}`} className="grid size-7 place-items-center"><MoreVertical size={16} /></Link>
@@ -87,7 +92,13 @@ export default async function List({ params, searchParams }: {
         <NewButton href={`/${key}/novo`} label={`${r.female ? "Nova" : "Novo"} ${r.singular.toLowerCase()}`} />
       </PageHeader>
       {section && <Tabs section={section} active={results ? "/exames?status=resultado+disponível" : `/${key}`} />}
-      {panel && <div className="mb-4">{panel({ db, userId: user.id, settings, rows })}</div>}
+      {panel && <div className="mb-4">{panel({ db, userId: user.id, settings, rows: key === "medicacao" ? shown.map((m) => ({ ...m, name: [m.name, who.names(key, m.id)].filter(Boolean).join(" · ") })) : rows.filter((row) => who.concerns(key, row.id, chosen?.id ?? who.me.id)) })}</div>}
+      {forPeople(key) && who.members.length > 1 && rows.length > 0 && (
+        <nav aria-label="Para quem" className="mb-3 flex flex-wrap gap-1">
+          <Link href={`/${key}`} className={`btn btn-sm ${chosen ? "" : "btn-primary"}`}>Todos</Link>
+          {who.members.map((m) => <Link key={m.id} href={`/${key}?quem=${m.id}`} className={`btn btn-sm ${chosen?.id === m.id ? "btn-primary" : ""}`}>{m.name.split(" ")[0]}</Link>)}
+        </nav>
+      )}
       {groups && groups.length > 0 ? (
         <div className="grid items-start gap-4 md:grid-cols-2">
           {groups.map((g) => <Card key={g} title={g}><ul>{shown.filter((x) => x.list === g).map(item)}</ul></Card>)}

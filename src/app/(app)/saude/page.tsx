@@ -6,6 +6,7 @@ import { Bubble, Leaves, Range, Sparkline, type Tint } from "@/components/art";
 import { TrendChart } from "@/components/charts";
 import { Card, Empty, Fact, NewButton, PageHeader, Row, Tabs } from "@/components/ui";
 import { bmi, fmtDate, fmtMeasure, fmtNumber, today, unitFor } from "@/lib/format";
+import { tags } from "@/lib/family";
 import { listRecords } from "@/lib/records";
 import { requireUser } from "@/lib/session";
 
@@ -21,11 +22,14 @@ export default async function Health({ searchParams }: { searchParams: Promise<{
   const { db, user, settings, profile } = await requireUser();
   const p = await searchParams;
   const date = (d: string | null) => fmtDate(d, settings.dateFormat);
+  const who = await tags(db, user.id);
+  const mine = <T extends { id: string }>(key: string, rows: T[]) => rows.filter((r) => who.concerns(key, r.id, who.me.id));
   const [allergies, conditions, appointments, exams, vaccines] = await Promise.all([
-    listRecords(db, user.id, "alergias"), listRecords(db, user.id, "condicoes"), listRecords(db, user.id, "consultas"),
-    listRecords(db, user.id, "exames"), listRecords(db, user.id, "vacinacao"),
+    listRecords(db, user.id, "alergias").then((r) => mine("alergias", r)), listRecords(db, user.id, "condicoes").then((r) => mine("condicoes", r)),
+    listRecords(db, user.id, "consultas").then((r) => mine("consultas", r)),
+    listRecords(db, user.id, "exames").then((r) => mine("exames", r)), listRecords(db, user.id, "vacinacao").then((r) => mine("vacinacao", r)),
   ]);
-  const measures = (await listRecords(db, user.id, "medidas")).sort((a, b) => a.measuredAt.localeCompare(b.measuredAt));
+  const measures = mine("medidas", await listRecords(db, user.id, "medidas")).sort((a, b) => a.measuredAt.localeCompare(b.measuredAt));
   const now = today();
   const cycleLink = profile.sex !== "masculino" && <Link href="/ciclo" className="card cycle-hero mb-3 flex items-center justify-between gap-3 !py-3 text-sm"><span><strong className="block">Ciclo &amp; Saúde Feminina</strong><span className="text-muted">{settings.cycleEnabled ? "Calendário, sintomas e registos ginecológicos" : "Opcional: ativa quando quiseres"}</span></span><span aria-hidden>→</span></Link>;
   const timeline = [

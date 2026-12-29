@@ -3,6 +3,7 @@ import { and, eq } from "drizzle-orm";
 import type { Db } from "@/db";
 import * as s from "@/db/schema";
 import { expand } from "./agenda";
+import { tags } from "./family";
 import { addDays, addMonths, daysBetween } from "./format";
 import { listRecords } from "./records";
 
@@ -63,6 +64,13 @@ export async function allReminders(db: Db, userId: string, today: string, settin
   }
   for (const d of docs)
     if (d.expiresOn) add("documento", d.id, `${d.title} expira`, d.expiresOn, `/documentos/${d.id}`, Math.max(lead, 30));
+  const who = await tags(db, userId);
+  for (const r of out) {
+    const [, key, id] = r.href.split("/");
+    // Dose reminders link to the list; their medicine is in the reminder key.
+    const names = who.names(key!, id ?? r.key.slice(r.type.length + 1, r.type.length + 37));
+    if (names) r.title += ` · ${names}`;
+  }
   return out.sort((a, b) => a.date.localeCompare(b.date) || a.title.localeCompare(b.title));
 }
 

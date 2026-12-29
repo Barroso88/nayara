@@ -1,3 +1,4 @@
+import { family, own, removeMember, saveMember, tags } from "@/lib/family";
 import { createECDH, createHash, generateKeyPairSync, randomBytes, sign } from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
@@ -13,7 +14,7 @@ import { loadDemo, removeDemo } from "@/lib/demo";
 import { addDays, addMonths, today } from "@/lib/format";
 import { addPasskey, authenticationOptions, passkeyLogin, registrationOptions, removePasskey } from "@/lib/passkeys";
 import { describe as describeReminder, due, pushEndpoint, sendDue, sendTo, vapidKeys } from "@/lib/push";
-import { createForOthers, deleteRecord, getRecord, listRecords, logDose, readFile, saveRecord, setHabitValue, sharing } from "@/lib/records";
+import { createForOthers, deleteRecord, getRecord, listRecords, logDose, readFile, saveRecord, setHabitValue, sharing, assignPeople } from "@/lib/records";
 import { activeReminders, setReminderState } from "@/lib/reminders";
 
 process.env.APP_KEY = Buffer.alloc(32, 7).toString("base64");
@@ -526,5 +527,34 @@ describe("criar também para outra conta", () => {
     const mine = await saveRecord(db, pai, "consultas", input);
     await expect(deleteRecord(db, mae, "consultas", mine)).rejects.toThrow("não encontrado");
     expect(await createForOthers(db, mae, "consultas", mine, input, [pai])).toEqual([]);
+  });
+});
+
+describe("família", () => {
+  it("diz para quem é cada registo, em todas as contas que o partilham, sem misturar a saúde", async () => {
+    process.env.ALLOW_REGISTRATION = "true";
+    const { id: pai } = await register(db, { name: "Rui Familia", email: "familia1@example.test", password: "palavra-passe-9" });
+    const { id: mae } = await register(db, { name: "Ana Familia", email: "familia2@example.test", password: "palavra-passe-10" });
+    await saveMember(db, { name: "Bolinha", role: "Cadela" });
+    const members = await family(db);
+    const dog = members.find((m) => m.name === "Bolinha")!;
+    await expect(removeMember(db, members.find((m) => m.userId === pai)!.id)).rejects.toThrow("tem conta");
+
+    const input = { kind: "peso", value: "12", measuredAt: `${today()}T10:00` };
+    const weight = await saveRecord(db, pai, "medidas", input);
+    await assignPeople(db, pai, "medidas", weight, [dog.id, "00000000-0000-0000-0000-000000000000"]);
+    expect(await own(db, pai, "medidas", await listRecords(db, pai, "medidas"))).toHaveLength(0);
+
+    const vet = { specialty: "Veterinário", date: today() };
+    const visit = await saveRecord(db, pai, "consultas", vet);
+    await createForOthers(db, pai, "consultas", visit, vet, [mae]);
+    await assignPeople(db, pai, "consultas", visit, [dog.id]);
+    const [hers] = await listRecords(db, mae, "consultas");
+    expect((await tags(db, mae)).names("consultas", hers!.id)).toBe("Bolinha");
+    expect((await occurrences(db, mae, today(), today()))[0]!.title).toBe("Veterinário · Bolinha");
+    await expect(assignPeople(db, mae, "consultas", visit, [dog.id])).rejects.toThrow("não encontrado");
+
+    await removeMember(db, dog.id);
+    expect((await tags(db, mae)).names("consultas", hers!.id)).toBe("");
   });
 });
