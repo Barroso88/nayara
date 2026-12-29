@@ -59,9 +59,12 @@ export function RecordForm({ resource, id = null, link = null, values, submit, l
     <ActionForm action={saveAction.bind(null, resource, id, link)} submit={submit} className="card grid gap-4 sm:grid-cols-2">
       {r.fields.map((f) => !f.more ? field(f) : f === folded[0] && (
         // Closed fields are still sent; it starts open when there is something in them.
-        <details key="mais" className="sm:col-span-2" open={folded.some((x) => values[x.name])}>
-          <summary className="cursor-pointer text-sm font-semibold text-sage-deep">Mais detalhes</summary>
-          <div className="mt-3 grid gap-4 sm:grid-cols-2">{folded.map(field)}</div>
+        <details key="mais" className="group rounded-2xl border-2 border-sage-deep bg-sage-soft sm:col-span-2" open={folded.some((x) => values[x.name])}>
+          <summary className="flex cursor-pointer list-none items-center gap-3 p-3 [&::-webkit-details-marker]:hidden">
+            <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-sage-deep text-xl text-white transition-transform group-open:rotate-45">+</span>
+            <span><span className="block font-semibold">Mais detalhes</span><span className="block text-xs text-muted">{folded.map((x) => x.label).join(", ")}</span></span>
+          </summary>
+          <div className="grid gap-4 px-3 pb-3 sm:grid-cols-2">{folded.map(field)}</div>
         </details>
       ))}
       {family.length > 0 && (
