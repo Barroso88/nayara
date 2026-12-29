@@ -50,6 +50,14 @@ export const pushSubscriptions = pgTable("push_subscriptions", {
   createdAt: ts("created_at").notNull().defaultNow(),
 });
 
+/** Copies of one record kept in several accounts: rows with the same group change together. */
+export const sharedRecords = pgTable("shared_records", {
+  groupId: uuid("group_id").notNull(),
+  userId: owner(),
+  key: text("key").notNull(),
+  recordId: uuid("record_id").notNull(),
+}, (t) => [unique("shared_records_record").on(t.userId, t.key, t.recordId), index("shared_records_group").on(t.groupId)]);
+
 /** Face ID / Touch ID sign-in (passkeys). Only the public key is stored. */
 export const passkeys = pgTable("passkeys", {
   id: text("id").primaryKey(), // credential id, base64url

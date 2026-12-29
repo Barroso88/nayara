@@ -13,7 +13,7 @@ import { loadDemo, removeDemo } from "@/lib/demo";
 import { addDays, addMonths, today } from "@/lib/format";
 import { addPasskey, authenticationOptions, passkeyLogin, registrationOptions, removePasskey } from "@/lib/passkeys";
 import { describe as describeReminder, due, pushEndpoint, sendDue, sendTo, vapidKeys } from "@/lib/push";
-import { deleteRecord, getRecord, listRecords, logDose, readFile, saveRecord, setHabitValue } from "@/lib/records";
+import { createForOthers, deleteRecord, getRecord, listRecords, logDose, readFile, saveRecord, setHabitValue, sharing } from "@/lib/records";
 import { activeReminders, setReminderState } from "@/lib/reminders";
 
 process.env.APP_KEY = Buffer.alloc(32, 7).toString("base64");
@@ -478,5 +478,53 @@ describe("notificações", () => {
     await db.insert(s.pushSubscriptions).values(values);
     await db.delete(s.sessions).where(eq(s.sessions.id, sessionId));
     expect(await db.select().from(s.pushSubscriptions)).toHaveLength(0);
+  });
+});
+
+describe("criar também para outra conta", () => {
+  it("liga as cópias: alterar, concluir, tomar e apagar valem para as duas", async () => {
+    process.env.ALLOW_REGISTRATION = "true";
+    const { id: pai } = await register(db, { name: "Pai Teste", email: "pai@example.test", password: "palavra-passe-7" });
+    const { id: mae } = await register(db, { name: "Mãe Teste", email: "mae@example.test", password: "palavra-passe-8" });
+    const make = async (key: "consultas" | "tarefas" | "medicacao", input: Record<string, unknown>) => {
+      const id = await saveRecord(db, pai, key, input);
+      await createForOthers(db, pai, key, id, input, [mae, pai, "00000000-0000-0000-0000-000000000000"]);
+      return id;
+    };
+
+    const input = { specialty: "Pediatria", date: today() };
+    const consulta = await make("consultas", input);
+    const [dela] = await listRecords(db, mae, "consultas");
+    expect(await listRecords(db, mae, "consultas")).toHaveLength(1);
+    // Either side can change it.
+    await saveRecord(db, mae, "consultas", { ...input, date: "2030-05-05" }, { id: dela!.id });
+    expect((await getRecord(db, pai, "consultas", consulta))!.date).toBe("2030-05-05");
+    await deleteRecord(db, pai, "consultas", consulta);
+    expect(await listRecords(db, mae, "consultas")).toHaveLength(0);
+
+    const task = { title: "Vitaminas", dueDate: "2030-01-31", recurrence: "mensal" };
+    const tarefa = await make("tarefas", task);
+    await saveRecord(db, pai, "tarefas", { ...task, status: "concluída" }, { id: tarefa });
+    const hers = await listRecords(db, mae, "tarefas");
+    expect(hers.map((t) => t.status).sort()).toEqual(["concluída", "por fazer"]);
+    const nextHers = hers.find((t) => t.status === "por fazer")!;
+    expect((await sharing(db, mae, "tarefas", nextHers.id)).with.map((p) => p.name)).toEqual(["Pai Teste"]);
+
+    const med = await make("medicacao", { name: "Xarope", times: "08:00", stock: "10" });
+    await logDose(db, pai, med, today(), "08:00", "tomada");
+    const [logged] = await db.select().from(s.medicationLogs).where(eq(s.medicationLogs.userId, mae));
+    expect(logged!.status).toBe("tomada");
+
+    // Forgot to share when creating: it can be done later, once.
+    const late = await saveRecord(db, pai, "consultas", { specialty: "Dentista", date: today() });
+    for (let i = 0; i < 2; i++) await createForOthers(db, pai, "consultas", late, { specialty: "Dentista", date: today() }, [mae]);
+    expect((await listRecords(db, mae, "consultas")).map((c) => c.specialty)).toEqual(["Dentista"]);
+    await deleteRecord(db, pai, "consultas", late);
+    expect(await listRecords(db, mae, "consultas")).toHaveLength(0);
+
+    // A record that was not shared stays where it is, and nobody else can reach it.
+    const mine = await saveRecord(db, pai, "consultas", input);
+    await expect(deleteRecord(db, mae, "consultas", mine)).rejects.toThrow("não encontrado");
+    expect(await createForOthers(db, mae, "consultas", mine, input, [pai])).toEqual([]);
   });
 });

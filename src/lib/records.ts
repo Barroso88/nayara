@@ -1,11 +1,13 @@
 /** Generic, user-scoped CRUD. Every query here filters by userId. */
-import { and, eq } from "drizzle-orm";
+import { randomUUID } from "node:crypto";
+import { and, eq, ne } from "drizzle-orm";
 import { z } from "zod";
 import type { Db } from "@/db";
 import * as s from "@/db/schema";
+import { audit } from "./auth";
 import { decryptText, encryptBytes, encryptText } from "./crypto";
 import { addDays, addMonths, MEASURES, unitFor, type MeasureKind } from "./format";
-import { RESOURCES, type Field, type Resource } from "./resources";
+import { RESOURCES, type Field, type Resource, SHAREABLE } from "./resources";
 
 export const TABLES = {
   eventos: s.events, consultas: s.appointments, exames: s.examinations, medicacao: s.medications,
@@ -97,7 +99,21 @@ export function sniff(data: Buffer) {
 export type Upload = { name: string; data: Buffer };
 type SaveOptions = { id?: string; settings?: s.Settings; upload?: Upload; link?: { type: string; id: string } | null };
 
+/** Saves a record and, when an existing one is shared, the other accounts' copies too. */
 export async function saveRecord(db: Db, userId: string, key: ResourceKey, input: Record<string, unknown>, opts: SaveOptions = {}) {
+  const saved = await writeRecord(db, userId, key, input, opts);
+  if (!opts.id) return saved.id;
+  const next = saved.next ? [{ userId, recordId: saved.next }] : [];
+  for (const peer of await peersOf(db, userId, key, opts.id)) {
+    const copy = await writeRecord(db, peer.userId, key, input, { id: peer.recordId, settings: opts.settings });
+    if (copy.next) next.push({ userId: peer.userId, recordId: copy.next });
+    await audit(db, peer.userId, "registo alterado por outra conta", key);
+  }
+  await link(db, key, next); // the next occurrence of a repeating task stays shared
+  return saved.id;
+}
+
+async function writeRecord(db: Db, userId: string, key: ResourceKey, input: Record<string, unknown>, opts: SaveOptions) {
   const resource = RESOURCES[key]!;
   const current = opts.id ? await getRecord(db, userId, key, opts.id) : null;
   if (opts.id && !current) throw new UserError("Registo não encontrado.");
@@ -156,12 +172,13 @@ export async function saveRecord(db: Db, userId: string, key: ResourceKey, input
       if (times.length) await tx.insert(s.medicationSchedules).values(times.map((time) => ({ userId, medicationId: row.id, time })));
     }
     // Completing a repeating task creates the next one.
+    let next: string | undefined;
     if (key === "tarefas" && row.status === "concluída" && current?.status !== "concluída" && row.recurrence !== "nunca" && row.dueDate) {
       const { id: _id, createdAt: _c, updatedAt: _u, ...copy } = row;
-      await tx.insert(s.tasks).values({ ...copy, status: "por fazer", dueDate: nextDate(row.dueDate, row.recurrence) });
+      [{ id: next }] = await tx.insert(s.tasks).values({ ...copy, status: "por fazer", dueDate: nextDate(row.dueDate, row.recurrence) }).returning({ id: s.tasks.id });
       await tx.update(s.tasks).set({ recurrence: "nunca" }).where(scoped(key, userId, row.id));
     }
-    return row.id as string;
+    return { id: row.id as string, next };
   });
 }
 
@@ -171,9 +188,20 @@ export const nextDate = (date: string, recurrence: string, n = 1) =>
       : recurrence === "mensal" ? addMonths(date, n)
         : addMonths(date, 12 * n);
 
+/** Deleting a shared record deletes it everywhere. */
 export async function deleteRecord(db: Db, userId: string, key: ResourceKey, id: string) {
+  const peers = await peersOf(db, userId, key, id);
+  await removeRecord(db, userId, key, id);
+  for (const peer of peers) {
+    await removeRecord(db, peer.userId, key, peer.recordId);
+    await audit(db, peer.userId, "registo eliminado por outra conta", key);
+  }
+}
+
+async function removeRecord(db: Db, userId: string, key: ResourceKey, id: string) {
   if (!(await getRecord(db, userId, key, id))) throw new UserError("Registo não encontrado.");
   await db.delete(table(key)).where(scoped(key, userId, id));
+  await db.delete(s.sharedRecords).where(shared(userId, key, id));
   if (RESOURCES[key]!.attachments)
     // Documents outlive what they were filed under: they just become unassociated.
     await db.update(s.documents).set({ linkedType: null, linkedId: null })
@@ -188,6 +216,12 @@ export async function readFile(db: Db, userId: string, id: string) {
 }
 
 export async function logDose(db: Db, userId: string, medicationId: string, date: string, time: string, status: "tomada" | "falhada" | null) {
+  const peers = await peersOf(db, userId, "medicacao", medicationId);
+  await writeDose(db, userId, medicationId, date, time, status);
+  for (const peer of peers) await writeDose(db, peer.userId, peer.recordId, date, time, status);
+}
+
+async function writeDose(db: Db, userId: string, medicationId: string, date: string, time: string, status: "tomada" | "falhada" | null) {
   const med = await getRecord(db, userId, "medicacao", medicationId);
   if (!med || !DATE.test(date) || !TIME.test(time)) throw new UserError("Toma inválida.");
   const where = and(eq(s.medicationLogs.userId, userId), eq(s.medicationLogs.medicationId, medicationId),
@@ -229,4 +263,47 @@ export async function happenings(db: Db, userId: string) {
     ...women.map((w) => item("feminina", "Saúde feminina", w.id, w.title, w.date)),
     ...pregnancy.map((g) => item("gravidez", "Gravidez", g.id, g.title, g.date)),
   ].sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));
+}
+
+/** The other accounts of this app. It is a private, household app: no invitation is needed. */
+export const otherPeople = (db: Db, userId: string) =>
+  db.select({ id: s.users.id, name: s.users.name }).from(s.users).where(ne(s.users.id, userId)).orderBy(s.users.name);
+
+const shared = (userId: string, key: ResourceKey, recordId: string) =>
+  and(eq(s.sharedRecords.userId, userId), eq(s.sharedRecords.key, key), eq(s.sharedRecords.recordId, recordId));
+
+/** The other accounts' copies of a record. Empty unless the caller's own record is in a group. */
+async function peersOf(db: Db, userId: string, key: ResourceKey, recordId: string) {
+  const [own] = await db.select().from(s.sharedRecords).where(shared(userId, key, recordId));
+  if (!own) return [];
+  return db.select().from(s.sharedRecords).where(and(eq(s.sharedRecords.groupId, own.groupId), ne(s.sharedRecords.userId, userId)));
+}
+
+async function link(db: Db, key: ResourceKey, members: { userId: string; recordId: string }[]) {
+  if (members.length < 2) return;
+  const groupId = randomUUID();
+  await db.insert(s.sharedRecords).values(members.map((m) => ({ ...m, key, groupId })));
+}
+
+/** The other accounts, split by whether they already have this record. */
+export async function sharing(db: Db, userId: string, key: ResourceKey, recordId: string) {
+  const ids = (await peersOf(db, userId, key, recordId)).map((p) => p.userId);
+  const people = await otherPeople(db, userId);
+  return { with: people.filter((p) => ids.includes(p.id)), others: people.filter((p) => !ids.includes(p.id)) };
+}
+
+/**
+ * Creates the record the caller has just saved, new or old, in each chosen account that does not
+ * have it yet, and links the copies so that from then on they change together. Returns who received it.
+ */
+export async function createForOthers(db: Db, userId: string, key: ResourceKey, sourceId: string, input: Record<string, unknown>, chosen: string[], settings?: s.Settings) {
+  if (!SHAREABLE.includes(key) || !chosen.length || !(await getRecord(db, userId, key, sourceId))) return [];
+  const people = (await sharing(db, userId, key, sourceId)).others.filter((p) => chosen.includes(p.id));
+  if (!people.length) return [];
+  const members: { userId: string; recordId: string }[] = [];
+  for (const p of people) members.push({ userId: p.id, recordId: (await writeRecord(db, p.id, key, input, { settings })).id });
+  const [own] = await db.select().from(s.sharedRecords).where(shared(userId, key, sourceId));
+  if (own) await db.insert(s.sharedRecords).values(members.map((m) => ({ ...m, key, groupId: own.groupId })));
+  else await link(db, key, [{ userId, recordId: sourceId }, ...members]);
+  return people;
 }

@@ -5,7 +5,7 @@ import { deleteAction } from "@/app/actions";
 import { ActionButton } from "@/components/client";
 import { Card, Fact, PageHeader, Row } from "@/components/ui";
 import { fmtDate, fmtMeasure } from "@/lib/format";
-import { getRecord, listRecords, type AnyRow, type ResourceKey } from "@/lib/records";
+import { getRecord, listRecords, sharing, type AnyRow, type ResourceKey } from "@/lib/records";
 import { optionLabel, RESOURCES, type Field } from "@/lib/resources";
 import { requireUser } from "@/lib/session";
 
@@ -27,6 +27,7 @@ export default async function Detail({ params }: { params: Promise<{ recurso: st
   };
   const title = key === "medidas" ? optionLabel(r.fields[0], row.kind) : r.title === "date" ? fmtDate(row.date, settings.dateFormat) : String(row[r.title]);
   const attached = r.attachments ? (await listRecords(db, user.id, "documentos")).filter((d) => d.linkedType === key && d.linkedId === id) : [];
+  const partners = (await sharing(db, user.id, key as ResourceKey, id)).with.map((p) => p.name).join(" e ");
   const parent = key === "eventos" ? "/agenda" : key === "medidas" ? `/medicoes?ind=${row.kind}` : key === "habitos" || key === "diario" ? "/bem-estar" : `/${key}`;
   const skip = new Set(["file", r.title === "date" ? "" : r.title, ...(key === "medidas" ? ["kind", "value2"] : [])]);
 
@@ -35,10 +36,12 @@ export default async function Detail({ params }: { params: Promise<{ recurso: st
       <PageHeader title={title} intro={r.singular}>
         <Link href={parent} className="btn">Voltar</Link>
         <Link href={`/${key}/${id}/editar`} className="btn btn-primary"><Pencil size={14} />{key === "eventos" ? "Editar ou reagendar" : "Editar"}</Link>
-        <ActionButton className="btn btn-danger" confirm={attached.length ? "Eliminar este registo? Os documentos associados ficam guardados. Não é possível anular." : "Eliminar este registo? Não é possível anular."} action={deleteAction.bind(null, key, id, parent)}>
+        <ActionButton className="btn btn-danger" confirm={`Eliminar este registo${partners ? ` também da conta de ${partners}` : ""}? ${attached.length ? "Os documentos associados ficam guardados. " : ""}Não é possível anular.`} action={deleteAction.bind(null, key, id, parent)}>
           <Trash2 size={14} />Eliminar
         </ActionButton>
       </PageHeader>
+
+      {partners && <p className="mb-4 rounded-2xl bg-sage-soft p-3 text-sm">Partilhado com {partners}: o que alterares ou eliminares aqui muda também lá.</p>}
 
       {key === "documentos" && (
         <Card className="mb-4">

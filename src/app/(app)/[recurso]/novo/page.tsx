@@ -2,8 +2,8 @@ import { notFound } from "next/navigation";
 import { RecordForm } from "@/components/record-form";
 import { PageHeader } from "@/components/ui";
 import { nowLocal, today } from "@/lib/format";
-import { happenings } from "@/lib/records";
-import { RESOURCES } from "@/lib/resources";
+import { happenings, otherPeople } from "@/lib/records";
+import { RESOURCES, SHAREABLE } from "@/lib/resources";
 import { requireUser } from "@/lib/session";
 
 export default async function New({ params, searchParams }: {
@@ -22,10 +22,11 @@ export default async function New({ params, searchParams }: {
   }
   const link = query.ligarTipo && query.ligarId ? { type: query.ligarTipo, id: query.ligarId } : null;
   const links = key === "documentos" ? await happenings(db, user.id) : undefined;
+  const people = SHAREABLE.includes(key) ? await otherPeople(db, user.id) : [];
   return (
     <div className="mx-auto max-w-2xl">
       <PageHeader title={`${r.female ? "Nova" : "Novo"} ${r.singular.toLowerCase()}`} intro="Os campos com * são obrigatórios." />
-      <RecordForm resource={key} values={values} link={link} links={links} />
+      <RecordForm resource={key} values={values} link={link} links={links} people={people} />
     </div>
   );
 }

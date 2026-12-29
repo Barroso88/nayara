@@ -263,3 +263,6 @@ export const optionLabel = (field: Field | undefined, value: unknown): string =>
   const hit = field?.options?.find((o) => typeof o !== "string" && o.value === String(value));
   return hit && typeof hit !== "string" ? hit.label : String(value ?? "");
 };
+
+/** What can be created for the other accounts of this app at the same time: things one does, never results or records about one's body. */
+export const SHAREABLE: readonly string[] = ["consultas", "exames", "eventos", "tarefas", "vacinacao", "medicacao", "datas"];

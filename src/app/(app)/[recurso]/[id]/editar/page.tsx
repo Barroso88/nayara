@@ -3,8 +3,8 @@ import { notFound } from "next/navigation";
 import { RecordForm } from "@/components/record-form";
 import { PageHeader } from "@/components/ui";
 import { unitFor } from "@/lib/format";
-import { getRecord, happenings, type AnyRow, type ResourceKey } from "@/lib/records";
-import { RESOURCES } from "@/lib/resources";
+import { getRecord, happenings, type AnyRow, type ResourceKey, sharing } from "@/lib/records";
+import { RESOURCES, SHAREABLE } from "@/lib/resources";
 import { requireUser } from "@/lib/session";
 
 export default async function Edit({ params }: { params: Promise<{ recurso: string; id: string }> }) {
@@ -23,12 +23,13 @@ export default async function Edit({ params }: { params: Promise<{ recurso: stri
   if (key === "medidas") values.value = String(Math.round(unitFor(row.kind, settings).to(row.value) * 100) / 100);
   if (row.linkedType) values.associado = `${row.linkedType}:${row.linkedId}`;
   const links = key === "documentos" ? await happenings(db, user.id) : undefined;
+  const people = SHAREABLE.includes(key) ? (await sharing(db, user.id, key as ResourceKey, id)).others : [];
   return (
     <div className="mx-auto max-w-2xl">
       <PageHeader title={`Editar ${r.singular.toLowerCase()}`}>
         <Link href={`/${key}/${id}`} className="btn">Cancelar</Link>
       </PageHeader>
-      <RecordForm resource={key} id={id} values={values} links={links} />
+      <RecordForm resource={key} id={id} values={values} links={links} people={people} />
     </div>
   );
 }

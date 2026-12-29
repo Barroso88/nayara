@@ -4,9 +4,11 @@ import { saveAction } from "@/app/actions";
 import { RESOURCES } from "@/lib/resources";
 import { ActionForm } from "./client";
 
-export function RecordForm({ resource, id = null, link = null, values, submit, links }: {
+export function RecordForm({ resource, id = null, link = null, values, submit, links, people = [] }: {
   resource: string; id?: string | null; link?: { type: string; id: string } | null; values: Record<string, string>; submit?: string;
   links?: { value: string; group: string; title: string; date: string | null }[];
+  /** Accounts that can receive a copy of a new record. */
+  people?: { id: string; name: string }[];
 }) {
   const r = RESOURCES[resource]!;
   const current = link ? `${link.type}:${link.id}` : values.associado ?? "";
@@ -52,6 +54,18 @@ export function RecordForm({ resource, id = null, link = null, values, submit, l
           </div>
         );
       })}
+      {people.length > 0 && (
+        <fieldset className="sm:col-span-2">
+          <legend className="label">{id ? "Partilhar com" : "Criar também para"}</legend>
+          {people.map((p) => (
+            <label key={p.id} className="mr-4 inline-flex items-center gap-2 py-1 text-sm">
+              <input type="checkbox" name="tambem" value={p.id} className="size-4 accent-[var(--sage-deep)]" />
+              {p.name}
+            </label>
+          ))}
+          <p className="mt-1 text-xs text-muted">Ficam ligadas: alterar, concluir ou apagar numa conta muda também na outra.</p>
+        </fieldset>
+      )}
       {choices && (
         <div className="sm:col-span-2">
           <label className="label" htmlFor="f-associado">Associado a</label>
