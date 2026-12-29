@@ -1,6 +1,6 @@
 import { coupleAction } from "@/app/actions";
 import { ActionButton } from "@/components/client";
-import { Lists, NightForm, Tonight, TextForm, Wishes } from "@/components/couple-ui";
+import { Lists, NightForm, Tonight, TextForm } from "@/components/couple-ui";
 import * as couple from "@/lib/couple";
 import { fmtLongDay } from "@/lib/format";
 import { requireUser } from "@/lib/session";
@@ -79,10 +79,6 @@ export default async function Couple() {
         </div>
       ))}
       <NightForm />
-
-      {card("Desejos em segredo")}
-      <Wishes wishes={data.wishes} />
-      <TextForm kind="wish" label="Juntar uma ideia minha" button="Juntar" placeholder="O que te apetece?" max={120} />
 
       {card("As nossas listas")}
       <Lists picks={data.picks} />

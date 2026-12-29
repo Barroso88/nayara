@@ -301,9 +301,6 @@ export async function coupleAction(what: string, value: string): Promise<Result>
     else if (what === "togglePick") await couple.togglePick(db, user.id, value);
     else if (what === "removePick") await couple.removePick(db, user.id, value);
     else if (what === "removeImage") await couple.setImage(db, user.id, value, null);
-    else if (what === "answer") await couple.answerWish(db, user.id, value.split(":")[0]!, value.slice(value.indexOf(":") + 1));
-    else if (what === "wish") await couple.addWish(db, user.id, value);
-    else if (what === "removeWish") await couple.removeWish(db, user.id, value);
     else if (what === "removeNight") await couple.removeNight(db, user.id, value);
     else if (what === "message") await couple.sendMessage(db, user.id, value);
     else throw new UserError("Ação desconhecida.");

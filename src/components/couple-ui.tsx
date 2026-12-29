@@ -133,41 +133,7 @@ export function Lists({ picks }: { picks: Pick[] }) {
   );
 }
 
-type Wish = { id: string; text: string; own: boolean; answer: string | null; match: "quero" | "talvez" | null };
-
-export function Wishes({ wishes }: { wishes: Wish[] }) {
-  const [pending, act] = useAct();
-  const groups = [
-    ["Querem os dois", wishes.filter((w) => w.match === "quero")],
-    ["A experimentar, sem pressa", wishes.filter((w) => w.match === "talvez")],
-  ] as const;
-  return (
-    <>
-      {groups.map(([title, list]) => list.length > 0 && (
-        <div key={title} className="card !border-[#c9a15f]">
-          <p className="text-xs uppercase tracking-wider text-muted">{title}</p>
-          <ul>{list.map((w) => <li key={w.id} className="pt-2 font-serif">♡ {w.text}</li>)}</ul>
-        </div>
-      ))}
-      <ul className="space-y-2">
-        {wishes.map((w) => (
-          <li key={w.id} className="card">
-            <p className="font-serif">{w.text}</p>
-            <div className="mt-2 flex gap-2">
-              {(["quero", "talvez", "não"] as const).map((a) => (
-                <button key={a} type="button" disabled={pending} aria-pressed={w.answer === a} onClick={() => act(() => coupleAction("answer", `${w.id}:${a}`))}
-                  className={`flex-1 rounded-full border py-1.5 text-sm first-letter:uppercase ${w.answer === a ? "border-[#b0465a] bg-[#b0465a] text-white" : "border-line"}`}>{a}</button>
-              ))}
-            </div>
-            {w.own && <button type="button" className="mt-2 text-xs text-muted underline" disabled={pending} onClick={() => act(() => coupleAction("removeWish", w.id))}>Retirar a minha ideia</button>}
-          </li>
-        ))}
-      </ul>
-    </>
-  );
-}
-
-export function TextForm({ kind, label, button, placeholder, max }: { kind: "message" | "wish"; label: string; button: string; placeholder: string; max: number }) {
+export function TextForm({ kind, label, button, placeholder, max }: { kind: "message"; label: string; button: string; placeholder: string; max: number }) {
   const [text, setText] = useState("");
   const [pending, act] = useAct();
   return (

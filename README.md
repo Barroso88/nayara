@@ -25,7 +25,7 @@ Em **Vacinação → Importar boletim** lê-se o PDF do Boletim de Vacinas do SN
 
 ## A dois
 
-Espaço privado entre duas contas: só abre depois de um convite aceite, e qualquer um o pode fechar, apagando tudo. No "Hoje apetece-me" a outra pessoa é avisada e responde; se aceitar, sorteia-se um local e uma posição das listas do casal, onde cada um pode retirar o que não quer e juntar imagens suas (cifradas). Os desejos só são revelados quando coincidem. Os textos são cifrados, os avisos não dizem o que está lá dentro e a exportação de dados inclui apenas o que a própria conta escreveu ou respondeu (não é reposto pelas cópias de segurança).
+Espaço privado entre duas contas: só abre depois de um convite aceite, e qualquer um o pode fechar, apagando tudo. No "Hoje apetece-me" a outra pessoa é avisada e responde; se aceitar, sorteia-se um local e uma posição das listas do casal, onde cada um pode retirar o que não quer e juntar imagens suas (cifradas). Os textos são cifrados, os avisos não dizem o que está lá dentro e a exportação de dados inclui apenas o que a própria conta escreveu ou respondeu (não é reposto pelas cópias de segurança).
 
 ## Despesas
 
