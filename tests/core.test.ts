@@ -707,3 +707,18 @@ describe("a dois", () => {
     expect(await couple.exportOwn(db, a)).toBeNull();
   });
 });
+
+describe("a dois entre pai e mãe", () => {
+  it("abre sem convite e, depois de fechado, não reabre sozinho", async () => {
+    const other = await memoryDb();
+    process.env.ALLOW_REGISTRATION = "true";
+    const make = (email: string) => register(other, { name: "Conta", email, password: "palavra-passe-12" }).then((u) => u.id);
+    const [a, b] = [await make("pai@example.test"), await make("mae@example.test")];
+    expect((await couple.status(other, a)).state).toBe("none");
+    for (const m of await family(other)) await saveMember(other, { name: m.name, role: m.userId === a ? "Pai" : "Mãe" }, m.id);
+    expect((await couple.status(other, b)).state).toBe("open");
+    expect((await couple.view(other, a)).wishes.length).toBeGreaterThan(0);
+    await couple.leave(other, a);
+    expect((await couple.status(other, b)).state).toBe("none");
+  });
+});

@@ -38,7 +38,7 @@ export default async function Couple() {
         {found.state === "none" && (
           <div className="card space-y-2">
             {found.others.length ? found.others.map((o) => (
-              <ActionButton key={o.id} className="btn btn-primary w-full justify-center" confirm={`Convidar ${o.name} para o espaço a dois?`} action={coupleAction.bind(null, "invite", o.id)}>Convidar {o.name.split(" ")[0]}</ActionButton>
+              <ActionButton key={o.id} className="btn btn-primary w-full justify-center" confirm={`Convidar ${o.name} para o espaço a dois?`} confirmLabel="Convidar" confirmClass="btn-primary" action={coupleAction.bind(null, "invite", o.id)}>Convidar {o.name.split(" ")[0]}</ActionButton>
             )) : <p className="text-sm text-muted">A outra pessoa precisa de ter conta nesta aplicação.</p>}
           </div>
         )}
@@ -69,13 +69,13 @@ export default async function Couple() {
         <div className={`${hero} text-center`}>
           <p className="font-serif text-2xl first-letter:uppercase">{fmtLongDay(next.date)}</p>
           <p className="text-sm opacity-85">{[next.time, next.note].filter(Boolean).join(" · ")}</p>
-          <ActionButton className="btn btn-sm mt-3 !text-ink" confirm="Desmarcar este serão?" action={coupleAction.bind(null, "removeNight", next.id)}>Desmarcar</ActionButton>
+          <ActionButton className="btn btn-sm mt-3 !text-ink" confirm="Desmarcar este serão?" confirmLabel="Desmarcar" action={coupleAction.bind(null, "removeNight", next.id)}>Desmarcar</ActionButton>
         </div>
       )}
       {later.map((n) => (
         <div key={n.id} className="card flex items-center justify-between gap-2 text-sm">
           <span><span className="block font-semibold first-letter:uppercase">{fmtLongDay(n.date)}</span><span className="text-muted">{[n.time, n.note].filter(Boolean).join(" · ")}</span></span>
-          <ActionButton className="btn btn-sm" confirm="Desmarcar este serão?" action={coupleAction.bind(null, "removeNight", n.id)}>Desmarcar</ActionButton>
+          <ActionButton className="btn btn-sm" confirm="Desmarcar este serão?" confirmLabel="Desmarcar" action={coupleAction.bind(null, "removeNight", n.id)}>Desmarcar</ActionButton>
         </div>
       ))}
       <NightForm />
@@ -88,7 +88,7 @@ export default async function Couple() {
       <Lists picks={data.picks} />
 
       <div className="pt-4 text-center">
-        <ActionButton className="btn btn-sm btn-danger" confirm="Fechar o espaço a dois? Tudo o que lá está é apagado para os dois e não é possível anular." action={coupleAction.bind(null, "leave", "")}>Fechar o espaço</ActionButton>
+        <ActionButton className="btn btn-sm btn-danger" confirm="Fechar o espaço a dois? Tudo o que lá está é apagado para os dois e não é possível anular." confirmLabel="Fechar o espaço" action={coupleAction.bind(null, "leave", "")}>Fechar o espaço</ActionButton>
       </div>
     </div>
   );

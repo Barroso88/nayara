@@ -8,6 +8,7 @@ import { z } from "zod";
 import type { Db } from "@/db";
 import * as s from "@/db/schema";
 import { decryptBytes, decryptText, encryptBytes, encryptText } from "./crypto";
+import { family } from "./family";
 import { today } from "./format";
 import { sniff, UserError } from "./records";
 
@@ -35,6 +36,7 @@ const rowOf = async (db: Db, userId: string) => (await db.select().from(s.couple
 
 /** Where this account stands: no space yet, an invitation waiting, or in one. */
 export async function status(db: Db, userId: string) {
+  await openForParents(db);
   const row = await rowOf(db, userId);
   const others = await db.select({ id: s.users.id, name: s.users.name }).from(s.users).where(ne(s.users.id, userId));
   if (!row) return { state: "none" as const, others };
@@ -58,18 +60,42 @@ export async function invite(db: Db, userId: string, partnerId: string) {
   await db.insert(s.couples).values({ inviterId: userId, invitedId: partnerId });
 }
 
+/**
+ * With only two accounts, the father's and the mother's, the space is open without an invitation,
+ * until one of them closes it.
+ */
+async function openForParents(db: Db) {
+  const adults = (await family(db)).filter((m) => m.userId);
+  if (adults.length !== 2 || adults.map((m) => m.role).sort().join() !== "Mãe,Pai") return;
+  const [a, b] = adults.map((m) => m.userId!).sort() as [string, string];
+  if ((await db.select().from(s.profiles).where(inArray(s.profiles.userId, [a, b]))).some((p) => p.settings.coupleClosed)) return;
+  const pending = await rowOf(db, a);
+  if (pending?.acceptedAt) return;
+  if (pending) return accept(db, pending.invitedId);
+  const [row] = await db.insert(s.couples).values({ inviterId: a, invitedId: b, acceptedAt: new Date() }).onConflictDoNothing().returning({ id: s.couples.id });
+  if (row) await seed(db, row.id);
+}
+
 export async function accept(db: Db, userId: string) {
   const [row] = await db.update(s.couples).set({ acceptedAt: new Date() })
     .where(and(eq(s.couples.invitedId, userId), isNull(s.couples.acceptedAt))).returning({ id: s.couples.id });
   if (!row) throw new UserError("Não há nenhum convite para aceitar.");
-  await db.insert(s.coupleWishes).values(IDEAS.map((t, i) => ({ coupleId: row.id, text: encryptText(t), createdAt: new Date(Date.now() + i) })));
+  await seed(db, row.id);
+}
+
+/** The ideas and lists a new space starts with. */
+async function seed(db: Db, coupleId: string) {
+  await db.insert(s.coupleWishes).values(IDEAS.map((t, i) => ({ coupleId, text: encryptText(t), createdAt: new Date(Date.now() + i) })));
   const picks = [...PLACES.map((n) => ["local", n, ""] as const), ...POSITIONS.map(([n, t]) => ["posicao", n, t] as const)];
-  await db.insert(s.couplePicks).values(picks.map(([kind, name, note], i) => ({ coupleId: row.id, kind, name: encryptText(name), note: note ? encryptText(note) : null, createdAt: new Date(Date.now() + i) })));
+  await db.insert(s.couplePicks).values(picks.map(([kind, name, note], i) => ({ coupleId, kind, name: encryptText(name), note: note ? encryptText(note) : null, createdAt: new Date(Date.now() + i) })));
 }
 
 /** Declines, cancels or closes. Either person can, and everything in the space goes with it. */
 export async function leave(db: Db, userId: string) {
-  await db.delete(s.couples).where(mine(userId));
+  const [row] = await db.delete(s.couples).where(mine(userId)).returning();
+  if (!row) return;
+  for (const p of await db.select().from(s.profiles).where(inArray(s.profiles.userId, [row.inviterId, row.invitedId])))
+    await db.update(s.profiles).set({ settings: { ...p.settings, coupleClosed: true } }).where(eq(s.profiles.userId, p.userId));
 }
 
 const todays = async (db: Db, coupleId: string, date: string) =>

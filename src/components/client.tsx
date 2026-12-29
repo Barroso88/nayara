@@ -91,8 +91,8 @@ export function PasskeyActivate() {
 }
 
 /** A button that runs a server action, optionally after confirmation. */
-export function ActionButton({ action, confirm, confirmLabel = "Eliminar", className = "btn", children, label }: {
-  action: () => Promise<Result>; confirm?: string; confirmLabel?: string; className?: string; children: React.ReactNode; label?: string;
+export function ActionButton({ action, confirm, confirmLabel = "Eliminar", confirmClass = "btn-danger", className = "btn", children, label }: {
+  action: () => Promise<Result>; confirm?: string; confirmLabel?: string; confirmClass?: string; className?: string; children: React.ReactNode; label?: string;
 }) {
   const [pending, start] = useTransition();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -107,7 +107,7 @@ export function ActionButton({ action, confirm, confirmLabel = "Eliminar", class
           <p className="mb-5 text-sm">{confirm}</p>
           <form method="dialog" className="flex justify-end gap-2">
             <button className="btn">Cancelar</button>
-            <button className="btn btn-danger" onClick={go}>{confirmLabel}</button>
+            <button className={`btn ${confirmClass}`} onClick={go}>{confirmLabel}</button>
           </form>
         </dialog>
       )}

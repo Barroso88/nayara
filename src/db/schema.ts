@@ -120,6 +120,7 @@ export type Settings = {
   hiddenWidgets?: string[];
   auditMonths?: number;
   pushDetails?: boolean; // undefined means yes
+  coupleClosed?: boolean; // closed by one of the two: from then on it takes an invitation
   cycleEnabled?: boolean;
   cyclePregnancy?: boolean;
   cycleInAgenda?: boolean;
