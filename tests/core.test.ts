@@ -598,6 +598,9 @@ describe("boletim de vacinas", () => {
       ["planned", "2040-10-10", null], ["check", "2025-10-01", null],
     ]);
     expect(() => parseBulletin(["Outro documento"], "2026-01-01")).toThrow("boletim");
+    const long = parseBulletin(["Boletim de Vacinas", "BEBÉ INVENTADO", "Data de nascimento: N.º de utente:", "01/01/2026 000000000",
+      "Vacina contra a Difteria, o Tétano e a Hepatite", "B", "01/03/2026", "Vacina contra a Gripe", "01/04/2026"], "2026-12-01");
+    expect(long.doses.map((d) => d.name)).toEqual(["Vacina contra a Difteria, o Tétano e a Hepatite B", "Vacina contra a Gripe"]);
 
     process.env.ALLOW_REGISTRATION = "true";
     const { id } = await register(db, { name: "Vera Vacinas", email: "vacinas@example.test", password: "palavra-passe-12" });

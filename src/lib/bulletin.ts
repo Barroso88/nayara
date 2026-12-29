@@ -25,13 +25,16 @@ export function parseBulletin(lines: string[], today: string): Bulletin {
   if (title < 0) throw new UserError("Este PDF não parece ser um boletim de vacinas do SNS 24.");
   const doses: BulletinDose[] = [];
   let heading = "";
+  let open = false; // a heading still waiting for its dates
   for (const line of clean) {
     if (SKIP.test(line) || (/nascimento/i.test(line) && new RegExp(DATE).test(line))) continue;
     if (!new RegExp(DATE).test(line)) {
-      // A long vaccine name may continue on a second line, in lower case.
-      heading = /^\p{Ll}/u.test(line) && heading ? `${heading} ${line}` : line;
+      // Every heading is followed by its dates, so a second line of words is the rest of a long name.
+      heading = open ? `${heading} ${line}` : line;
+      open = true;
       continue;
     }
+    open = false;
     if (!heading || /nascimento|utente/i.test(heading)) continue;
     let rest = line.replace(new RegExp(`De ${DATE} a ${DATE}`, "g"), (_, d, m, y, d2, m2, y2) => {
       doses.push({ name: heading, kind: "planned", date: iso(d, m, y), until: iso(d2, m2, y2), doseNumber: null });
