@@ -35,7 +35,9 @@ export default async function List({ params, searchParams }: {
 
   const q = norm(p.q ?? "");
   const who = await tags(db, user.id);
-  const chosen = forPeople(key) ? who.members.find((m) => m.id === p.quem) : undefined;
+  // A vaccination record belongs to one person, so that list is never mixed: it opens on your own.
+  const onePerson = key === "vacinacao";
+  const chosen = forPeople(key) ? who.members.find((m) => m.id === p.quem) ?? (onePerson ? who.me : undefined) : undefined;
   const shown = rows
     .filter((row) => !chosen || who.concerns(key, row.id, chosen.id))
     .filter((row) => r.filters.every((f) => !p[f] || String(row[f]) === p[f]))
@@ -96,7 +98,7 @@ export default async function List({ params, searchParams }: {
       {panel && <div className="mb-4">{panel({ db, userId: user.id, settings, rows: key === "medicacao" ? shown.map((m) => ({ ...m, name: [m.name, who.names(key, m.id)].filter(Boolean).join(" · ") })) : rows.filter((row) => who.concerns(key, row.id, chosen?.id ?? who.me.id)) })}</div>}
       {forPeople(key) && who.members.length > 1 && rows.length > 0 && (
         <nav aria-label="Para quem" className="mb-3 flex flex-wrap gap-1">
-          <Link href={`/${key}`} className={`btn btn-sm ${chosen ? "" : "btn-primary"}`}>Todos</Link>
+          {!onePerson && <Link href={`/${key}`} className={`btn btn-sm ${chosen ? "" : "btn-primary"}`}>Todos</Link>}
           {who.members.map((m) => <Link key={m.id} href={`/${key}?quem=${m.id}`} className={`btn btn-sm ${chosen?.id === m.id ? "btn-primary" : ""}`}>{m.name.split(" ")[0]}</Link>)}
         </nav>
       )}
@@ -107,7 +109,7 @@ export default async function List({ params, searchParams }: {
       ) : (
         <Card>
           {shown.length ? <ul>{shown.map(isCare ? care : item)}</ul>
-            : rows.length ? <Empty text="Nada corresponde à pesquisa." />
+            : rows.length ? <Empty text={onePerson && !p.q && !p.type ? `Ainda não há vacinas de ${chosen!.name.split(" ")[0]}.` : "Nada corresponde à pesquisa."} />
               : <Empty text={`Ainda não há registos em ${r.plural.toLowerCase()}.`} href={`/${key}/novo`} />}
         </Card>
       )}
@@ -115,6 +117,7 @@ export default async function List({ params, searchParams }: {
         <summary className="cursor-pointer text-sm font-medium text-muted">Pesquisar e filtrar</summary>
         <div className="mt-2">
       <form action={`/${key}`} className="mb-3 flex flex-wrap gap-2">
+        {p.quem && <input type="hidden" name="quem" value={p.quem} />}
         <input className="input !w-48 flex-1" name="q" defaultValue={p.q} placeholder="Pesquisar" aria-label="Pesquisar" />
         {r.filters.map((name) => {
           const f = field(name);
