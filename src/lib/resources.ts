@@ -9,7 +9,7 @@ export type Field = {
   options?: readonly (string | { value: string; label: string })[];
   suggestions?: readonly string[];
   required?: boolean;
-  secret?: boolean; // encrypted at rest
+  more?: boolean; secret?: boolean; // encrypted at rest
   wide?: boolean;
   hint?: string;
   initial?: string;
@@ -38,6 +38,7 @@ const select = (name: string, label: string, options: Field["options"], extra: P
   f(name, label, "select", { options, ...extra });
 const req = { required: true };
 const secret = { secret: true };
+const more = { more: true }; // rarely needed: folded under "Mais detalhes"
 
 export const WOMEN_KINDS = ["Rastreio do colo do útero", "Citologia (Papanicolau)", "Ecografia ginecológica", "Contraceção", "Nota médica"] as const;
 export const EVENT_CATEGORIES = ["Consulta médica", "Consulta dentária", "Consulta de especialidade", "Exame médico", "Análises clínicas", "Tratamento", "Pessoal", "Família", "Viagem", "Outro"] as const;
@@ -56,8 +57,8 @@ const list: Resource[] = [
       select("category", "Categoria", EVENT_CATEGORIES, req),
       f("date", "Data", "date", req),
       f("startTime", "Início", "time"), f("endTime", "Fim", "time"),
-      f("location", "Localização"), f("professional", "Profissional ou entidade"),
-      f("address", "Morada"), f("contact", "Contacto"),
+      f("location", "Localização", "text", more), f("professional", "Profissional ou entidade", "text", more),
+      f("address", "Morada", "text", more), f("contact", "Contacto", "text", more),
       select("status", "Estado", EVENT_STATUS, { initial: "agendado" }),
       select("recurrence", "Repetir", RECURRENCE, { initial: "nunca" }),
       f("recurrenceUntil", "Repetir até", "date"),
@@ -72,7 +73,7 @@ const list: Resource[] = [
       f("specialty", "Especialidade", "text", { ...req, suggestions: ["Medicina Geral e Familiar", "Ginecologia", "Medicina Dentária", "Dermatologia", "Oftalmologia", "Cardiologia"] }),
       f("doctor", "Médico"), f("clinic", "Clínica ou hospital"),
       f("date", "Data", "date", req), f("startTime", "Início", "time"), f("endTime", "Fim", "time"),
-      f("address", "Morada"), f("contact", "Contactos"),
+      f("address", "Morada", "text", more), f("contact", "Contactos", "text", more),
       select("status", "Estado", EVENT_STATUS, { initial: "agendado" }),
       f("followUpDate", "Próximo acompanhamento", "date"),
       f("reason", "Motivo da consulta", "textarea", secret),
