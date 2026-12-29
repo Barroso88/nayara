@@ -1,3 +1,4 @@
+import * as couple from "@/lib/couple";
 import { between, categories, deleteCategory, exportExpenses, importExpenses, repeatDue, saveExpense, toCents, deleteExpense, shares } from "@/lib/expenses";
 import { parseBulletin } from "@/lib/bulletin";
 import { alreadyThere, importVaccines } from "@/lib/vaccine-import";
@@ -17,7 +18,7 @@ import { analyze, cycleData, dayMarks, deleteAllCycleData, deleteEntry, saveDay,
 import { loadDemo, removeDemo } from "@/lib/demo";
 import { addDays, addMonths, today } from "@/lib/format";
 import { addPasskey, authenticationOptions, passkeyLogin, registrationOptions, removePasskey } from "@/lib/passkeys";
-import { describe as describeReminder, due, pushEndpoint, sendDue, sendTo, vapidKeys } from "@/lib/push";
+import { describe as describeReminder, due, pushEndpoint, pushNow, sendDue, sendTo, vapidKeys } from "@/lib/push";
 import { createForOthers, deleteRecord, getRecord, listRecords, logDose, readFile, saveRecord, setHabitValue, sharing, assignPeople } from "@/lib/records";
 import { activeReminders, setReminderState } from "@/lib/reminders";
 
@@ -642,5 +643,67 @@ describe("despesas", () => {
     await importExpenses(db, copy);
     expect(await between(db, "2031-01", "2031-03")).toHaveLength(3);
     for (const r of rows) await deleteExpense(db, r.id);
+  });
+});
+
+describe("a dois", () => {
+  it("só abre com convite aceite e não revela o que o outro não partilhou", async () => {
+    process.env.ALLOW_REGISTRATION = "true";
+    const make = (name: string) => register(db, { name, email: `${name.replace(" ", "-")}@example.test`, password: "palavra-passe-12" }).then((u) => u.id);
+    const [a, b, c] = [await make("Par Um"), await make("Par Dois"), await make("Terceiro")];
+    await couple.invite(db, a, b);
+    await expect(couple.view(db, b)).rejects.toThrow("disponível");
+    await expect(couple.accept(db, c)).rejects.toThrow("convite");
+    await expect(couple.invite(db, c, a)).rejects.toThrow("convite");
+    await couple.accept(db, b);
+    await expect(couple.view(db, c)).rejects.toThrow("disponível");
+
+    expect(await couple.ask(db, a, "2031-01-01")).toMatchObject({ userId: b });
+    expect(await couple.ask(db, b, "2031-01-01")).toBeNull();
+    expect((await couple.coupleReminders(db, b, "2031-01-01")).map((r) => r.title)).toEqual(["Tens uma novidade"]);
+    await expect(couple.reply(db, a, "aceito", "2031-01-01")).rejects.toThrow("pedido");
+
+    const [session] = await db.insert(s.sessions).values({ id: "sessao-de-teste", userId: b, expiresAt: new Date(Date.now() + 60_000) }).returning();
+    await db.insert(s.pushSubscriptions).values({ userId: b, sessionId: session!.id, endpoint: "https://web.push.apple.com/teste", p256dh: "x", auth: "y", origin: "https://exemplo.test" });
+    const told: string[] = [];
+    await pushNow(db, b, "adois:pedido", async (_to, message) => { told.push(message.body); });
+    expect(told).toEqual(["Tens uma novidade"]);
+
+    const lists = (await couple.view(db, a, "2031-01-01")).picks;
+    const places = lists.filter((x) => x.kind === "local");
+    for (const x of places.slice(1)) await couple.togglePick(db, a, x.id);
+    await couple.togglePick(db, b, places[1]!.id);
+    await couple.togglePick(db, a, places[1]!.id); // one person putting it back does not override the other
+    await couple.reply(db, b, "aceito", "2031-01-01");
+    for (let i = 0; i < 5; i++) await couple.redraw(db, a, "2031-01-01");
+    const drawn = (await couple.view(db, a, "2031-01-01")).invite!;
+    expect(drawn.place!.id).toBe(places[0]!.id);
+    expect(drawn.position).not.toBeNull();
+
+    const position = drawn.position!.id;
+    const png = Buffer.from("89504e470d0a1a0a0000000d49484452", "hex");
+    await couple.setImage(db, a, position, png);
+    expect((await couple.readImage(db, b, position))!.data.equals(png)).toBe(true);
+    await expect(couple.readImage(db, c, position)).rejects.toThrow("disponível");
+    await expect(couple.setImage(db, a, position, Buffer.from("texto qualquer"))).rejects.toThrow("imagens");
+
+    const [first, second] = (await couple.view(db, a)).wishes;
+    await couple.answerWish(db, a, first!.id, "não");
+    await couple.answerWish(db, b, first!.id, "quero");
+    await couple.answerWish(db, a, second!.id, "quero");
+    const seen = (await couple.view(db, b)).wishes;
+    expect(seen.map((w) => [w.answer, w.match]).slice(0, 2)).toEqual([["quero", null], [null, null]]);
+    await couple.answerWish(db, b, second!.id, "quero");
+    expect((await couple.view(db, b)).wishes[1]!.match).toBe("quero");
+    await expect(couple.answerWish(db, c, second!.id, "quero")).rejects.toThrow("disponível");
+
+    await couple.sendMessage(db, a, "Recado inventado");
+    expect((await couple.coupleReminders(db, b, "2031-01-02")).map((r) => r.title)).toEqual(["Tens um recado"]);
+    expect((await couple.view(db, b)).received[0]!.text).toBe("Recado inventado");
+    expect(await couple.coupleReminders(db, b, "2031-01-02")).toEqual([]);
+
+    await couple.leave(db, b);
+    expect((await couple.status(db, a)).state).toBe("none");
+    expect(await couple.exportOwn(db, a)).toBeNull();
   });
 });

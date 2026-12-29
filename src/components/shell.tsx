@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Activity, Bell, CalendarDays, ClipboardPlus, FileText, ShieldCheck, Flower2, Heart, HeartPulse, Home, LayoutDashboard, LogOut, MoreHorizontal, Pill, Plus, Settings, Syringe, UserRound, Users, Wallet, X } from "lucide-react";
+import { Activity, Bell, HeartHandshake, CalendarDays, ClipboardPlus, FileText, ShieldCheck, Flower2, Heart, HeartPulse, Home, LayoutDashboard, LogOut, MoreHorizontal, Pill, Plus, Settings, Syringe, UserRound, Users, Wallet, X } from "lucide-react";
 import { logoutAction } from "@/app/actions";
 import { Lotus, Mountain } from "./art";
 import { GlobalSearch } from "./client";
@@ -24,6 +24,7 @@ const NAV = [
   ["/bem-estar", "Bem-estar", HeartPulse, ["/diario", "/habitos"]],
   ["/tarefas", "Gestão Pessoal", Users, ["/listas", "/datas", "/notas"]],
   ["/despesas", "Despesas", Wallet, []],
+  ["/a-dois", "A dois", HeartHandshake, []],
   ["/definicoes", "Definições", Settings, []],
 ] as const;
 

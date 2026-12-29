@@ -10,7 +10,7 @@ import * as s from "@/db/schema";
 import { conflicts, occKey, occurrences } from "@/lib/agenda";
 import * as auth from "@/lib/auth";
 import { importData } from "@/lib/backup";
-import { pushEndpoint, sendTo } from "@/lib/push";
+import { pushEndpoint, pushNow, sendTo } from "@/lib/push";
 import { loadDemo, removeDemo } from "@/lib/demo";
 import { cycleData, deleteAllCycleData, deleteEntry, saveDay, savePeriod } from "@/lib/cycle";
 import { APP_NAME, addDays, COMMON_THEMES, FEMALE_THEMES, fmtDate, MALE_THEMES, today, firstName } from "@/lib/format";
@@ -19,6 +19,7 @@ import type { AuthenticationResponseJSON, RegistrationResponseJSON } from "@simp
 import { parseBulletin, pdfLines, type BulletinDose } from "@/lib/bulletin";
 import { alreadyThere, importVaccines } from "@/lib/vaccine-import";
 import { deleteCategory, deleteExpense, saveCategory, saveExpense } from "@/lib/expenses";
+import * as couple from "@/lib/couple";
 import { recordView } from "@/lib/record-view";
 import { family } from "@/lib/family";
 import { accountsFor, removeMember, saveMember } from "@/lib/family";
@@ -281,6 +282,46 @@ export async function deleteCategoryAction(id: string): Promise<Result> {
     await deleteCategory(db, z.uuid().parse(id));
     await auth.audit(db, user.id, "categoria de despesas eliminada");
     return { message: "Categoria eliminada", to: "/despesas" };
+  });
+}
+
+/** The private space: nothing about what is done in it goes to the audit log, beyond opening and closing it. */
+export async function coupleAction(what: string, value: string): Promise<Result> {
+  return run(async () => {
+    const { db, user } = await requireUser();
+    if (what === "invite") await couple.invite(db, user.id, value);
+    else if (what === "accept") await couple.accept(db, user.id);
+    else if (what === "leave") await couple.leave(db, user.id);
+    else if (what === "ask" || what === "reply") {
+      const tell = what === "ask" ? await couple.ask(db, user.id) : await couple.reply(db, user.id, value);
+      if (tell) await pushNow(db, tell.userId, tell.key);
+    }
+    else if (what === "withdraw") await couple.withdraw(db, user.id);
+    else if (what === "redraw") await couple.redraw(db, user.id);
+    else if (what === "togglePick") await couple.togglePick(db, user.id, value);
+    else if (what === "removePick") await couple.removePick(db, user.id, value);
+    else if (what === "removeImage") await couple.setImage(db, user.id, value, null);
+    else if (what === "answer") await couple.answerWish(db, user.id, value.split(":")[0]!, value.slice(value.indexOf(":") + 1));
+    else if (what === "wish") await couple.addWish(db, user.id, value);
+    else if (what === "removeWish") await couple.removeWish(db, user.id, value);
+    else if (what === "removeNight") await couple.removeNight(db, user.id, value);
+    else if (what === "message") await couple.sendMessage(db, user.id, value);
+    else throw new UserError("Ação desconhecida.");
+    if (what === "accept" || what === "leave") await auth.audit(db, user.id, what === "accept" ? "espaço a dois aberto" : "espaço a dois fechado");
+  });
+}
+
+export async function coupleForm(form: FormData): Promise<Result> {
+  return run(async () => {
+    const { db, user } = await requireUser();
+    if (str(form, "what") === "pick") return void (await couple.addPick(db, user.id, str(form, "kind"), str(form, "name"), str(form, "note")));
+    if (str(form, "what") === "image") {
+      const file = form.get("file");
+      if (!(file instanceof File) || !file.size) throw new UserError("Escolhe uma imagem.");
+      if (file.size > 5 * 1024 * 1024) throw new UserError("A imagem tem mais de 5 MB.");
+      return void (await couple.setImage(db, user.id, str(form, "pickId"), Buffer.from(await file.arrayBuffer())));
+    }
+    await couple.addNight(db, user.id, { date: str(form, "date"), time: str(form, "time"), note: str(form, "note") });
   });
 }
 

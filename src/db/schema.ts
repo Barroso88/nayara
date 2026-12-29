@@ -417,3 +417,68 @@ export const expenses = pgTable("expenses", {
   split: boolean("split").notNull().default(false),
   createdAt: ts("created_at").notNull().defaultNow(),
 }, (t) => [index("expenses_date").on(t.date)]);
+
+/** The private space of two accounts. Nothing in it is readable until the second one accepts. */
+export const couples = pgTable("couples", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  inviterId: uuid("inviter_id").notNull().unique().references(() => users.id, { onDelete: "cascade" }),
+  invitedId: uuid("invited_id").notNull().unique().references(() => users.id, { onDelete: "cascade" }),
+  acceptedAt: ts("accepted_at"),
+});
+
+const coupleId = () => uuid("couple_id").notNull().references(() => couples.id, { onDelete: "cascade" });
+
+/** "Hoje apetece-me": one request a day, its answer and what was drawn. */
+export const coupleInvites = pgTable("couple_invites", {
+  coupleId: coupleId(),
+  fromId: uuid("from_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  date: day("date").notNull(),
+  answer: text("answer"), // "aceito" | "mimos" | "amanha"
+  placeId: uuid("place_id"),
+  positionId: uuid("position_id"),
+}, (t) => [unique("couple_invites_once").on(t.coupleId, t.date)]);
+
+/** The two lists the draw picks from. Either person can take an entry out of it. */
+export const couplePicks = pgTable("couple_picks", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  coupleId: coupleId(),
+  kind: text("kind").notNull(), // "local" | "posicao"
+  name: text("name").notNull(), // encrypted
+  note: text("note"), // encrypted
+  off: jsonb("off").$type<string[]>().notNull().default([]), // who took it out
+  image: bytea("image"), // encrypted, added by the couple
+  imageType: text("image_type"),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: ts("created_at").notNull().defaultNow(),
+});
+
+export const coupleWishes = pgTable("couple_wishes", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  coupleId: coupleId(),
+  text: text("text").notNull(), // encrypted
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: ts("created_at").notNull().defaultNow(),
+});
+
+export const coupleAnswers = pgTable("couple_answers", {
+  wishId: uuid("wish_id").notNull().references(() => coupleWishes.id, { onDelete: "cascade" }),
+  userId: owner(),
+  answer: text("answer").notNull(), // encrypted
+}, (t) => [unique("couple_answers_once").on(t.wishId, t.userId)]);
+
+export const coupleNights = pgTable("couple_nights", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  coupleId: coupleId(),
+  date: day("date").notNull(),
+  time: text("time"),
+  note: text("note"), // encrypted
+});
+
+export const coupleMessages = pgTable("couple_messages", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  coupleId: coupleId(),
+  fromId: uuid("from_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  text: text("text").notNull(), // encrypted
+  readAt: ts("read_at"),
+  createdAt: ts("created_at").notNull().defaultNow(),
+});

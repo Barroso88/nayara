@@ -5,6 +5,7 @@ import type { Db } from "@/db";
 import * as s from "@/db/schema";
 import { decryptBytes, decryptText, encryptBytes, encryptText } from "./crypto";
 import { exportEntries, importEntries } from "./cycle";
+import { exportOwn } from "./couple";
 import { exportExpenses, importExpenses } from "./expenses";
 import { family, tags } from "./family";
 import { addMonths, today } from "./format";
@@ -26,6 +27,7 @@ export async function exportData(db: Db, userId: string) {
   }
   data.ciclo = await exportEntries(db, userId);
   const despesas = await exportExpenses(db);
+  const aDois = await exportOwn(db, userId);
   const who = await tags(db, userId);
   data.paraQuem = (await db.select().from(s.recordPeople).where(eq(s.recordPeople.userId, userId)))
     .map((r) => ({ key: r.key, recordId: r.recordId, name: who.members.find((m) => m.id === r.memberId)!.name }));
@@ -37,6 +39,7 @@ export async function exportData(db: Db, userId: string) {
     profile: { ...rest, photo: photo ? photo.toString("base64") : null },
     data,
     despesas,
+    aDois,
     files: blobs.map((b) => ({ documentId: b.documentId, data: decryptBytes(b.data).toString("base64") })),
   };
 }

@@ -64,7 +64,7 @@ export function describe(r: Reminder, today: string): Message {
     toma: "Hora da medicação", consulta: `Consulta ${when}`, exame: `Exame ${when}`, evento: `Evento ${when}`,
     vacina: days < 0 ? "Vacina em atraso" : `Vacina prevista ${when}`, stock: "Medicamento a acabar",
     tarefa: days === 0 ? "Tarefa para hoje" : days < 0 ? "Tarefa em atraso" : `Tarefa ${when}`,
-    data: `Data importante ${when}`, documento: days < 0 ? "Documento expirado" : `Documento expira ${when}`,
+    adois: APP_NAME, data: `Data importante ${when}`, documento: days < 0 ? "Documento expirado" : `Documento expira ${when}`,
   };
   // The title already says these things.
   let text = r.title.replace(/^Próxima dose prevista: |^Consulta de | expira$|: tratamento a terminar$/g, "");
@@ -90,6 +90,22 @@ export async function sendTo(db: Db, to: Subscription, message: Message, male: b
     if (status === 404 || status === 410) await db.delete(s.pushSubscriptions).where(eq(s.pushSubscriptions.id, to.id));
     else console.error("Notificação não enviada:", status ?? (e instanceof Error ? e.message : e));
     return false;
+  }
+}
+
+/**
+ * Tells one person straight away, saying nothing about the content. The reminder's key is marked
+ * as sent, so the regular round does not announce it a second time.
+ */
+export async function pushNow(db: Db, userId: string, key: string, send: Send = deliver) {
+  const rows = await db.select({ to: s.pushSubscriptions, profile: s.profiles }).from(s.pushSubscriptions)
+    .innerJoin(s.sessions, and(eq(s.sessions.id, s.pushSubscriptions.sessionId), gt(s.sessions.expiresAt, new Date())))
+    .innerJoin(s.profiles, eq(s.profiles.userId, s.pushSubscriptions.userId))
+    .where(eq(s.pushSubscriptions.userId, userId));
+  for (const { to, profile } of rows) {
+    if (profile.settings.mutedReminders?.includes("adois")) continue;
+    if (await sendTo(db, to, { title: APP_NAME, body: "Tens uma novidade", tag: key }, profile.sex === "masculino", send))
+      await db.update(s.pushSubscriptions).set({ sent: [...to.sent, `${key}!`] }).where(eq(s.pushSubscriptions.id, to.id));
   }
 }
 

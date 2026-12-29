@@ -23,6 +23,10 @@ Em **Definições → A minha família** criam-se os membros (nome e função), 
 
 Em **Vacinação → Importar boletim** lê-se o PDF do Boletim de Vacinas do SNS 24, dentro da aplicação. Antes de gravar mostra-se a lista para confirmar; repetir a importação só acrescenta o que falta.
 
+## A dois
+
+Espaço privado entre duas contas: só abre depois de um convite aceite, e qualquer um o pode fechar, apagando tudo. No "Hoje apetece-me" a outra pessoa é avisada e responde; se aceitar, sorteia-se um local e uma posição das listas do casal, onde cada um pode retirar o que não quer e juntar imagens suas (cifradas). Os desejos só são revelados quando coincidem. Os textos são cifrados, os avisos não dizem o que está lá dentro e a exportação de dados inclui apenas o que a própria conta escreveu ou respondeu (não é reposto pelas cópias de segurança).
+
 ## Despesas
 
 O separador **Despesas** é comum a todas as contas da aplicação. Cada categoria tem a sua pergunta (qual supermercado, a que se refere a despesa da casa) e opções que se podem acrescentar. "Pago por" aceita uma pessoa ou ambos. As despesas a dividir (por omissão, as da Casa) mostram a parte de cada um e quem deve a quem nesse mês. Há orçamento mensal opcional e despesas que se repetem todos os meses.

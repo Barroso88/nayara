@@ -3,13 +3,14 @@ import { and, eq } from "drizzle-orm";
 import type { Db } from "@/db";
 import * as s from "@/db/schema";
 import { expand } from "./agenda";
+import { coupleReminders } from "./couple";
 import { tags } from "./family";
 import { addDays, addMonths, daysBetween } from "./format";
 import { listRecords } from "./records";
 
 export const REMINDER_TYPES = {
   consulta: "Consultas", exame: "Exames", evento: "Eventos", vacina: "Vacinação", toma: "Tomas de medicação",
-  stock: "Medicamentos a terminar", tarefa: "Tarefas", data: "Datas importantes", documento: "Documentos a expirar",
+  stock: "Medicamentos a terminar", tarefa: "Tarefas", data: "Datas importantes", documento: "Documentos a expirar", adois: "A dois",
 } as const;
 
 export type Reminder = { key: string; type: keyof typeof REMINDER_TYPES; title: string; date: string; href: string; note?: string };
@@ -71,6 +72,7 @@ export async function allReminders(db: Db, userId: string, today: string, settin
   }
   for (const d of docs)
     if (d.expiresOn) add("documento", d.id, `${d.title} expira`, d.expiresOn, `/documentos/${d.id}`, Math.max(lead, 30));
+  for (const c of await coupleReminders(db, userId, today)) add("adois", c.id, c.title, c.date, "/a-dois", 0);
   for (const r of out) {
     const [, key, id] = r.href.split("/");
     // Dose reminders link to the list; their medicine is in the reminder key.
