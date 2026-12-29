@@ -68,7 +68,7 @@ export function RecordForm({ resource, id = null, link = null, values, submit, l
               </label>
             ))}
           </div>
-          <p className="mt-1 text-xs text-muted">Sem escolher ninguém, é geral.</p>
+          <p className="mt-1 text-xs text-muted">Sem escolher ninguém, é geral. O que for para quem não tem conta aparece nas contas de todos; o que for para um adulto aparece também na dele.</p>
         </fieldset>
       )}
       {people.length > 0 && (

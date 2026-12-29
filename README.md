@@ -17,7 +17,7 @@ Módulo opcional: só recolhe dados depois de ativado. Calendário de períodos,
 
 ## Família
 
-Em **Definições → A minha família** criam-se os membros (nome e função), com ou sem conta; a família é comum a todas as contas. Cada registo pode indicar **Para quem** é (nenhum escolhido = geral), as listas filtram por pessoa e as medições de cada um ficam em gráficos separados.
+Em **Definições → A minha família** criam-se os membros (nome e função), com ou sem conta; a família é comum a todas as contas. Cada registo pode indicar **Para quem** é (nenhum escolhido = geral), um registo para quem não tem conta (filhos, animais) passa a estar, sincronizado e com os lembretes, em todas as contas, e o que for para um adulto também na dele; as listas filtram por pessoa e as medições de cada um ficam em gráficos separados.
 
 ## Criar para várias contas
 

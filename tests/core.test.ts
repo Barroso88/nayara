@@ -1,4 +1,4 @@
-import { family, own, removeMember, saveMember, tags } from "@/lib/family";
+import { accountsFor, family, own, removeMember, saveMember, tags } from "@/lib/family";
 import { createECDH, createHash, generateKeyPairSync, randomBytes, sign } from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
@@ -553,6 +553,13 @@ describe("família", () => {
     expect((await tags(db, mae)).names("consultas", hers!.id)).toBe("Bolinha");
     expect((await occurrences(db, mae, today(), today()))[0]!.title).toBe("Veterinário · Bolinha");
     await expect(assignPeople(db, mae, "consultas", visit, [dog.id])).rejects.toThrow("não encontrado");
+
+    // About the dog: every account. About one adult: that adult's too. General: nobody else.
+    const others = await accountsFor(db, pai, [dog.id]);
+    expect(others).toContain(mae);
+    expect(others).not.toContain(pai);
+    expect(await accountsFor(db, pai, [members.find((m) => m.userId === mae)!.id])).toEqual([mae]);
+    expect(await accountsFor(db, pai, [])).toEqual([]);
 
     await removeMember(db, dog.id);
     expect((await tags(db, mae)).names("consultas", hers!.id)).toBe("");

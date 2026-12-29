@@ -16,7 +16,7 @@ import { cycleData, deleteAllCycleData, deleteEntry, saveDay, savePeriod } from 
 import { APP_NAME, addDays, COMMON_THEMES, FEMALE_THEMES, fmtDate, MALE_THEMES, today, firstName } from "@/lib/format";
 import * as passkey from "@/lib/passkeys";
 import type { AuthenticationResponseJSON, RegistrationResponseJSON } from "@simplewebauthn/server";
-import { removeMember, saveMember } from "@/lib/family";
+import { accountsFor, removeMember, saveMember } from "@/lib/family";
 import { assignPeople, createForOthers, deleteRecord, getRecord, listRecords, logDose, saveRecord, setHabitValue, sniff, TABLES, UserError, type ResourceKey } from "@/lib/records";
 import { REMINDER_TYPES, setReminderState } from "@/lib/reminders";
 import { optionLabel, RESOURCES } from "@/lib/resources";
@@ -170,10 +170,12 @@ export async function saveAction(key: string, id: string | null, link: { type: s
     await auth.audit(db, user.id, id ? "registo alterado" : "registo criado", k);
 
     let message = id ? "Alterações guardadas" : "Registo criado";
-    const people = await createForOthers(db, user.id, k, saved, input, form.getAll("tambem").map(String));
+    const about = form.getAll("paraQuem").map(String);
+    const accounts = [...form.getAll("tambem").map(String), ...(await accountsFor(db, user.id, about))];
+    const people = await createForOthers(db, user.id, k, saved, input, accounts);
     for (const p of people) await auth.audit(db, p.id, "registo criado por outra conta", k);
     if (people.length) message += `${id ? " e partilhadas com" : " para ti e para"} ${people.map((p) => firstName(p.name)).join(" e ")}`;
-    if (form.has("comPessoas")) await assignPeople(db, user.id, k, saved, form.getAll("paraQuem").map(String));
+    if (form.has("comPessoas")) await assignPeople(db, user.id, k, saved, about);
     // Warn about overlapping times without blocking the save.
     const date = String(input.date ?? "");
     if ((k === "eventos" || k === "consultas" || k === "exames") && date && input.startTime) {

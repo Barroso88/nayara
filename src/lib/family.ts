@@ -43,6 +43,17 @@ export async function removeMember(db: Db, id: string) {
   await db.delete(s.familyMembers).where(eq(s.familyMembers.id, id));
 }
 
+/**
+ * The other accounts that should get a record because of who it is about: all of them when it is
+ * about someone without an account (a child, a pet), otherwise those of the adults chosen.
+ */
+export async function accountsFor(db: Db, userId: string, memberIds: string[]) {
+  const members = await family(db);
+  const chosen = members.filter((m) => memberIds.includes(m.id));
+  const everyone = chosen.some((m) => !m.userId);
+  return (everyone ? members : chosen).flatMap((m) => (m.userId && m.userId !== userId ? [m.userId] : []));
+}
+
 const about = (userId: string, key: string, recordId: string) =>
   and(eq(s.recordPeople.userId, userId), eq(s.recordPeople.key, key), eq(s.recordPeople.recordId, recordId));
 
