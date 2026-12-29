@@ -7,7 +7,7 @@ import { requireUser } from "@/lib/session";
 
 export const metadata = { title: "A dois" };
 
-const hero = "rounded-[1.5rem] border border-[#c9a15f] bg-gradient-to-br from-[#3b1f37] to-[#7a3558] p-5 text-white";
+const hero = "rounded-[1.5rem] border border-[#c9a15f] bg-gradient-to-br from-[#5c1a30] via-[#8e2f45] to-[#b35a4a] p-5 text-white";
 
 export default async function Couple() {
   const { db, user } = await requireUser();
@@ -16,7 +16,7 @@ export default async function Couple() {
 
   if (found.state !== "open") {
     return (
-      <div className="mx-auto max-w-md space-y-4">
+      <div className="adois mx-auto max-w-md space-y-4">
         {heading}
         <div className={`${hero} text-center`}>
           <p className="font-serif text-xl">Um espaço só para os dois</p>
@@ -50,7 +50,7 @@ export default async function Couple() {
   const [next, ...later] = data.nights;
   const card = (title: string) => <h2 className="pt-2 font-serif text-xl font-semibold">{title}</h2>;
   return (
-    <div className="mx-auto max-w-md space-y-3">
+    <div className="adois mx-auto max-w-md space-y-3">
       {heading}
       <Tonight invite={data.invite} partner={data.partner.name} />
 

@@ -17,9 +17,9 @@ function useAct() {
 type Pick = { id: string; kind: string; name: string; note: string; off: boolean; offByMe: boolean; own: boolean; image: boolean };
 type Invite = { mine: boolean; answer: "aceito" | "mimos" | "amanha" | null; place: Pick | null; position: Pick | null } | null;
 
-const HERO = "rounded-[1.5rem] border border-[#c9a15f] bg-gradient-to-br from-[#3b1f37] to-[#7a3558] p-6 text-center text-white";
+const HERO = "rounded-[1.5rem] border border-[#c9a15f] bg-gradient-to-br from-[#5c1a30] via-[#8e2f45] to-[#b35a4a] p-6 text-center text-white";
 const light = "w-full rounded-2xl border border-[#d8b26e] py-2.5 text-sm font-semibold";
-const gold = "w-full rounded-2xl bg-[#d8b26e] py-2.5 text-sm font-semibold text-[#3b1f37]";
+const gold = "w-full rounded-2xl bg-[#d8b26e] py-2.5 text-sm font-semibold text-[#3a1220]";
 
 // eslint-disable-next-line @next/next/no-img-element -- private, authenticated file
 const Picture = ({ pick, className }: { pick: Pick; className: string }) => <img src={`/api/a-dois/${pick.id}`} alt={pick.name} className={className} />;
@@ -156,7 +156,7 @@ export function Wishes({ wishes }: { wishes: Wish[] }) {
             <div className="mt-2 flex gap-2">
               {(["quero", "talvez", "não"] as const).map((a) => (
                 <button key={a} type="button" disabled={pending} aria-pressed={w.answer === a} onClick={() => act(() => coupleAction("answer", `${w.id}:${a}`))}
-                  className={`flex-1 rounded-full border py-1.5 text-sm first-letter:uppercase ${w.answer === a ? "border-[#6d2e4f] bg-[#6d2e4f] text-white" : "border-line"}`}>{a}</button>
+                  className={`flex-1 rounded-full border py-1.5 text-sm first-letter:uppercase ${w.answer === a ? "border-[#b0465a] bg-[#b0465a] text-white" : "border-line"}`}>{a}</button>
               ))}
             </div>
             {w.own && <button type="button" className="mt-2 text-xs text-muted underline" disabled={pending} onClick={() => act(() => coupleAction("removeWish", w.id))}>Retirar a minha ideia</button>}

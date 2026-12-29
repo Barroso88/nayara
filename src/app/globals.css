@@ -146,3 +146,13 @@ main:has(input[name="sex"][value="feminino"]:checked) .symbol-m { display: none;
 html:not([data-male="true"]) .only-m, html[data-male="true"] .only-f { display: none; }
 html[data-male="true"] :is(h1, h2, .font-serif) { font-family: var(--font-sans); letter-spacing: -0.02em; }
 html[data-male="true"] .brand { text-transform: none; letter-spacing: -0.02em; font-weight: 700; }
+
+/* "A dois" is lit like an evening by candlelight, whatever theme each account uses. */
+:root:has(.adois) {
+  color-scheme: dark;
+  --bg: #241017; --side: #2e141d; --card: #3a1a25; --ink: #fbeee6; --muted: #d3aca6; --line: #5a2c39;
+  --sage: #e58a86; --sage-deep: #b0465a; --sage-soft: #552534; --rose: #e58a86; --rose-soft: #552534; --rose-deep: #ffb3ab;
+  --gold: #e6b877; --gold-soft: #4d3024; --gold-deep: #f2d3a1; --danger: #ff9d90;
+}
+:root:has(.adois) body { background: radial-gradient(120% 60% at 50% 0%, #4a1c2a, var(--bg) 70%) fixed, var(--bg); }
+html .adois :is(h1, h2, .font-serif) { font-family: var(--font-serif); letter-spacing: 0; }
