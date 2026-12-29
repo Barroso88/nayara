@@ -1,3 +1,4 @@
+import { arrange, shortcuts } from "@/lib/nav";
 import * as couple from "@/lib/couple";
 import { between, categories, deleteCategory, exportExpenses, importExpenses, repeatDue, saveExpense, toCents, deleteExpense, shares } from "@/lib/expenses";
 import { parseBulletin } from "@/lib/bulletin";
@@ -720,5 +721,16 @@ describe("a dois entre pai e mãe", () => {
     expect((await couple.view(other, a)).wishes.length).toBeGreaterThan(0);
     await couple.leave(other, a);
     expect((await couple.status(other, b)).state).toBe("none");
+  });
+});
+
+describe("menu personalizado", () => {
+  it("ordena, oculta e nunca esconde o início nem as definições", () => {
+    const prefs = { navOrder: ["/despesas", "/dashboard"], hiddenNav: ["/saude", "/dashboard", "/definicoes"] };
+    const tabs = arrange(prefs, false);
+    expect(tabs[0]!.href).toBe("/despesas");
+    expect(tabs.filter((t) => t.hidden).map((t) => t.href)).toEqual(["/saude"]);
+    expect(shortcuts(prefs, false).map((t) => t.href)).toEqual(["/agenda", "/despesas"]);
+    expect(arrange({}, true).some((t) => t.href === "/ciclo")).toBe(false);
   });
 });

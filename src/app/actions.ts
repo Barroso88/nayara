@@ -529,6 +529,23 @@ export async function widgetsAction(widgetOrder: string[], hiddenWidgets: string
   });
 }
 
+export async function navAction(navOrder: string[], hiddenNav: string[]): Promise<Result> {
+  return run(async () => {
+    const list = z.array(z.string().max(30)).max(30);
+    await patchSettings({ navOrder: list.parse(navOrder), hiddenNav: list.parse(hiddenNav) });
+    return { message: "Menu atualizado" };
+  });
+}
+
+export async function shortcutsAction(_: Result | null, form: FormData): Promise<Result> {
+  return run(async () => {
+    const chosen = z.array(z.string().max(30)).length(2).parse([str(form, "first"), str(form, "second")]);
+    if (chosen[0] === chosen[1]) throw new UserError("Escolhe dois separadores diferentes.");
+    await patchSettings({ shortcuts: chosen });
+    return { message: "Atalhos guardados" };
+  });
+}
+
 export async function credentialsAction(_: Result | null, form: FormData): Promise<Result> {
   return run(async () => {
     const { db, user } = await requireUser();

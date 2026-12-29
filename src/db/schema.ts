@@ -118,6 +118,9 @@ export type Settings = {
   mutedReminders?: string[];
   widgetOrder?: string[];
   hiddenWidgets?: string[];
+  navOrder?: string[];
+  hiddenNav?: string[];
+  shortcuts?: string[];
   auditMonths?: number;
   pushDetails?: boolean; // undefined means yes
   coupleClosed?: boolean; // closed by one of the two: from then on it takes an invitation

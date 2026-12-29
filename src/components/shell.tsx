@@ -8,29 +8,21 @@ import { logoutAction } from "@/app/actions";
 import { Lotus, Mountain } from "./art";
 import { GlobalSearch } from "./client";
 import { firstName } from "@/lib/format";
+import { arrange, shortcuts, type NavPrefs, type Tab } from "@/lib/nav";
 
-/** href, label, icon, other routes that belong to the same entry */
-const NAV = [
-  ["/dashboard", "Dashboard", LayoutDashboard, []],
-  ["/agenda", "Agenda", CalendarDays, ["/eventos"]],
-  ["/saude", "Saúde", Heart, ["/condicoes", "/alergias"]],
-  ["/consultas", "Consultas e Exames", ClipboardPlus, ["/exames"]],
-  ["/medicoes", "Medições", Activity, ["/medidas"]],
-  ["/ciclo", "Ciclo & Saúde Feminina", Flower2, ["/feminina", "/gravidez"]],
-  ["/medicacao", "Medicação", Pill, []],
-  ["/vacinacao", "Vacinação", Syringe, []],
-  ["/cofre", "Cofre de Saúde", ShieldCheck, []],
-  ["/documentos", "Documentos", FileText, []],
-  ["/bem-estar", "Bem-estar", HeartPulse, ["/diario", "/habitos"]],
-  ["/tarefas", "Gestão Pessoal", Users, ["/listas", "/datas", "/notas"]],
-  ["/despesas", "Despesas", Wallet, []],
-  ["/a-dois", "A dois", HeartHandshake, []],
-  ["/definicoes", "Definições", Settings, []],
-] as const;
+/** Icon, and other routes that belong to the same entry. */
+const LOOK: Record<Tab, [typeof Home, string[]]> = {
+  "/dashboard": [LayoutDashboard, []], "/agenda": [CalendarDays, ["/eventos"]], "/saude": [Heart, ["/condicoes", "/alergias"]],
+  "/consultas": [ClipboardPlus, ["/exames"]], "/medicoes": [Activity, ["/medidas"]], "/ciclo": [Flower2, ["/feminina", "/gravidez"]],
+  "/medicacao": [Pill, []], "/vacinacao": [Syringe, []], "/cofre": [ShieldCheck, []], "/documentos": [FileText, []],
+  "/bem-estar": [HeartPulse, ["/diario", "/habitos"]], "/tarefas": [Users, ["/listas", "/datas", "/notas"]], "/despesas": [Wallet, []],
+  "/a-dois": [HeartHandshake, []], "/definicoes": [Settings, []],
+};
 
+/** What "+" offers, and the tab each belongs to. */
 const ADD = [
-  ["/eventos/novo", "Evento"], ["/consultas/novo", "Consulta"], ["/medidas/novo", "Medição"],
-  ["/medicacao/novo", "Medicamento"], ["/tarefas/novo", "Tarefa"], ["/documentos/novo", "Documento"], ["/despesas/nova", "Despesa"],
+  ["/eventos/novo", "Evento", "/agenda"], ["/consultas/novo", "Consulta", "/consultas"], ["/medidas/novo", "Medição", "/medicoes"],
+  ["/medicacao/novo", "Medicamento", "/medicacao"], ["/tarefas/novo", "Tarefa", "/tarefas"], ["/documentos/novo", "Documento", "/documentos"], ["/despesas/nova", "Despesa", "/despesas"],
 ] as const;
 
 function Brand({ name, male, className = "" }: { name: string; male: boolean; className?: string }) {
@@ -43,17 +35,26 @@ function Brand({ name, male, className = "" }: { name: string; male: boolean; cl
   );
 }
 
-export function Shell({ name, reminders, photo, male, children }: { name: string; reminders: number; photo: string | null; male: boolean; children: React.ReactNode }) {
+export function Shell({ name, reminders, photo, male, prefs, children }: { name: string; reminders: number; photo: string | null; male: boolean; prefs: NavPrefs; children: React.ReactNode }) {
   const path = usePathname();
   const [sheet, setSheet] = useState<"menu" | "novo" | null>(null);
   const under = (href: string) => path === href || path.startsWith(`${href}/`);
   const close = () => setSheet(null);
+  const tabs = arrange(prefs, male);
+  const [first, second] = shortcuts(prefs, male);
+  const hidden = new Set(tabs.filter((t) => t.hidden).map((t) => t.href as string));
+  const shortcut = (tab: (typeof tabs)[number] | undefined) => {
+    if (!tab) return <span />;
+    const Icon = LOOK[tab.href][0];
+    return <Link href={tab.href} className={`flex min-w-0 flex-col items-center gap-1 py-2 text-[11px] ${under(tab.href) ? "text-sage-deep" : "text-muted"}`}><Icon size={20} /><span className="max-w-full truncate">{tab.label.split(/ e | & | de | Pessoal/)[0]}</span></Link>;
+  };
 
   const nav = (
     <>
       <Brand male={male} name={name} className="mb-5 flex-col" />
       <nav aria-label="Principal" className="flex-1 space-y-1 overflow-y-auto">
-        {NAV.filter(([href]) => !(male && href === "/ciclo")).map(([href, label, Icon, also]) => {
+        {tabs.filter((t) => !t.hidden).map(({ href, label }) => {
+          const [Icon, also] = LOOK[href];
           const active = under(href) || also.some(under);
           return (
             <Link key={href} href={href} onClick={close} aria-current={active ? "page" : undefined}
@@ -106,16 +107,15 @@ export function Shell({ name, reminders, photo, male, children }: { name: string
       {sheet === "novo" && (
         <div className="fixed inset-0 z-30 bg-ink/20 lg:hidden" onClick={close}>
           <div className="card absolute inset-x-4 bottom-24 grid grid-cols-2 gap-2">
-            {ADD.map(([href, label]) => <Link key={href} href={href} onClick={close} className="btn"><Plus size={14} />{label}</Link>)}
+            {ADD.filter(([, , tab]) => !hidden.has(tab)).map(([href, label]) => <Link key={href} href={href} onClick={close} className="btn"><Plus size={14} />{label}</Link>)}
           </div>
         </div>
       )}
       <nav aria-label="Atalhos" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 items-end border-t border-line bg-card pb-[env(safe-area-inset-bottom)] lg:hidden">
-        {([["/dashboard", "Início", Home], ["/saude", "Saúde", Heart]] as const).map(([href, label, Icon]) => (
-          <Link key={href} href={href} className={`flex flex-col items-center gap-1 py-2 text-[11px] ${under(href) ? "text-sage-deep" : "text-muted"}`}><Icon size={20} />{label}</Link>
-        ))}
+        <Link href="/dashboard" className={`flex flex-col items-center gap-1 py-2 text-[11px] ${under("/dashboard") ? "text-sage-deep" : "text-muted"}`}><Home size={20} />Início</Link>
+        {shortcut(first)}
         <button className="mx-auto -mt-4 mb-2 grid size-14 place-items-center rounded-full bg-sage-deep text-white shadow-lg" aria-label="Adicionar" aria-expanded={sheet === "novo"} onClick={() => setSheet(sheet === "novo" ? null : "novo")}><Plus size={26} /></button>
-        <Link href="/agenda" className={`flex flex-col items-center gap-1 py-2 text-[11px] ${under("/agenda") ? "text-sage-deep" : "text-muted"}`}><CalendarDays size={20} />Agenda</Link>
+        {shortcut(second)}
         <button className="flex flex-col items-center gap-1 py-2 text-[11px] text-muted" onClick={() => setSheet("menu")}><MoreHorizontal size={20} />Mais</button>
       </nav>
     </div>

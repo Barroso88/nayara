@@ -223,9 +223,9 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       )}
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-12">
         {order.map((id, i) => (!editing && hidden.has(id) ? null : (
-          <div key={id} className={`min-w-0 ${SPAN[id]} ${hidden.has(id) ? "opacity-50" : ""}`}>
+          <div key={id} className={`flex min-w-0 flex-col ${SPAN[id]} ${hidden.has(id) ? "opacity-50" : ""}`}>
             {editing && (
-              <div className="mb-1 flex justify-end gap-1">
+              <div className="relative z-10 mb-1 flex shrink-0 justify-end gap-1">
                 {i > 0 && <ActionButton label={`Subir ${WIDGETS[id]}`} className="btn btn-sm" action={widgetsAction.bind(null, move(id, -1), [...hidden])}><ArrowUp size={14} /></ActionButton>}
                 {i < order.length - 1 && <ActionButton label={`Descer ${WIDGETS[id]}`} className="btn btn-sm" action={widgetsAction.bind(null, move(id, 1), [...hidden])}><ArrowDown size={14} /></ActionButton>}
                 <ActionButton label={`${hidden.has(id) ? "Mostrar" : "Ocultar"} ${WIDGETS[id]}`} className="btn btn-sm"

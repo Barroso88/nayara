@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { desc, eq } from "drizzle-orm";
-import { Download } from "lucide-react";
-import { credentialsAction, deleteAccountAction, demoAction, memberAction, removeMemberAction, passkeyRemoveAction, profileAction, restoreAction, revokeSessionAction, settingsAction } from "@/app/actions";
+import { ArrowDown, ArrowUp, Download, Eye, EyeOff } from "lucide-react";
+import { credentialsAction, deleteAccountAction, demoAction, memberAction, navAction, removeMemberAction, passkeyRemoveAction, profileAction, restoreAction, revokeSessionAction, settingsAction, shortcutsAction } from "@/app/actions";
 import { ActionButton, ActionForm, PasskeyActivate, ThemePicker } from "@/components/client";
 import { Card, PageHeader } from "@/components/ui";
 import { family, ROLES } from "@/lib/family";
+import { ALWAYS, arrange, shortcuts } from "@/lib/nav";
 import { auditLogs, passkeys, sessions } from "@/db/schema";
 import { PushSettings } from "@/components/push";
 import { vapidKeys } from "@/lib/push";
@@ -41,6 +42,10 @@ export default async function SettingsPage() {
   );
 
   const members = await family(db);
+  const male = profile.sex === "masculino";
+  const tabs = arrange(settings, male);
+  const chosen = shortcuts(settings, male).map((t) => t.href as string);
+  const choices = tabs.filter((t) => !t.hidden && t.href !== "/dashboard").map((t): [string, string] => [t.href, t.label]);
   const memberFields = (uid: string, name: string, role: string) => (
     <>
       <label className="label !mb-0" htmlFor={`m-${uid}-n`}>Nome</label>
@@ -113,6 +118,34 @@ export default async function SettingsPage() {
                 ))}
               </div>
             </fieldset>
+          </ActionForm>
+        </Card>
+
+        <Card title="Personalizar o menu">
+          <p className="mb-2 text-xs text-muted">Só muda a tua conta. Ocultar um separador não apaga nada.</p>
+          <ul id="menu">
+            {tabs.map((t, i) => {
+              const order: string[] = tabs.map((x) => x.href);
+              const hidden: string[] = tabs.filter((x) => x.hidden).map((x) => x.href);
+              const swap = (j: number) => { const next = [...order]; [next[i], next[j]] = [next[j]!, next[i]!]; return next; };
+              return (
+                <li key={t.href} className="flex items-center gap-1 border-b border-line py-1.5 text-sm last:border-0">
+                  <span className={`min-w-0 flex-1 truncate ${t.hidden ? "text-muted line-through" : ""}`}>{t.label}</span>
+                  {i > 0 && <ActionButton label={`Subir ${t.label}`} className="btn btn-sm" action={navAction.bind(null, swap(i - 1), hidden)}><ArrowUp size={14} /></ActionButton>}
+                  {i < tabs.length - 1 && <ActionButton label={`Descer ${t.label}`} className="btn btn-sm" action={navAction.bind(null, swap(i + 1), hidden)}><ArrowDown size={14} /></ActionButton>}
+                  {ALWAYS.includes(t.href) ? <span className="w-11 text-center text-[10px] text-muted">fixo</span> : (
+                    <ActionButton label={`${t.hidden ? "Mostrar" : "Ocultar"} ${t.label}`} className="btn btn-sm w-11"
+                      action={navAction.bind(null, order, t.hidden ? hidden.filter((x) => x !== t.href) : [...hidden, t.href])}>
+                      {t.hidden ? <EyeOff size={14} /> : <Eye size={14} />}
+                    </ActionButton>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+          <ActionForm key={chosen.join()} action={shortcutsAction} submit="Guardar atalhos" className="mt-3 grid gap-3 sm:grid-cols-2">
+            {choose("first", "Atalho à esquerda do + (telemóvel)", chosen[0] ?? "", choices)}
+            {choose("second", "Atalho à direita do +", chosen[1] ?? "", choices)}
           </ActionForm>
         </Card>
 
