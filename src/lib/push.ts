@@ -1,6 +1,6 @@
 /**
- * Web push. Messages go through Apple's or Google's push service, so they never say what the
- * reminder is about: the person opens the app to see it.
+ * Web push. The content is encrypted for the device, so Apple's or Google's push service cannot
+ * read it. It can still be seen on a locked screen, which is why details can be turned off.
  */
 import { createECDH } from "node:crypto";
 import { and, eq, gt } from "drizzle-orm";
@@ -8,7 +8,7 @@ import webpush from "web-push";
 import type { Db } from "@/db";
 import * as s from "@/db/schema";
 import { deriveSecret } from "./crypto";
-import { APP_NAME } from "./format";
+import { APP_NAME, daysBetween, fmtDate } from "./format";
 import { activeReminders, type Reminder } from "./reminders";
 
 /** The server posts to the address the browser gives, so only known push services are accepted. */
@@ -48,19 +48,42 @@ export function due(list: Reminder[], sent: string[], today: string, time: strin
 }
 
 type Subscription = typeof s.pushSubscriptions.$inferSelect;
-export type Send = (to: Subscription, body: string, icon: string) => Promise<unknown>;
+export type Message = { title: string; body: string; tag: string };
+export type Send = (to: Subscription, message: Message, icon: string) => Promise<unknown>;
 
-export const deliver: Send = (to, body, icon) =>
+/** Shown when the person prefers nothing readable on the lock screen. */
+const generic = (n: number): Message => ({ title: APP_NAME, body: n === 1 ? "Tens um lembrete." : `Tens ${n} lembretes.`, tag: "lembretes" });
+
+/** At most this many separate notifications at a time; the rest are only counted. */
+const AT_ONCE = 3;
+
+export function describe(r: Reminder, today: string): Message {
+  const days = daysBetween(today, r.date);
+  const when = days === 0 ? "hoje" : days === 1 ? "amanhã" : days > 1 ? `daqui a ${days} dias` : "em atraso";
+  const label: Record<Reminder["type"], string> = {
+    toma: "Hora da medicação", consulta: `Consulta ${when}`, exame: `Exame ${when}`, evento: `Evento ${when}`,
+    vacina: days < 0 ? "Vacina em atraso" : `Vacina prevista ${when}`, stock: "Medicamento a acabar",
+    tarefa: days === 0 ? "Tarefa para hoje" : days < 0 ? "Tarefa em atraso" : `Tarefa ${when}`,
+    data: `Data importante ${when}`, documento: days < 0 ? "Documento expirado" : `Documento expira ${when}`,
+  };
+  // The title already says these things.
+  let text = r.title.replace(/^Próxima dose prevista: |^Consulta de | expira$|: tratamento a terminar$/g, "");
+  if (r.key.startsWith("stock:") && r.key.includes("-fim:")) text += `: o tratamento termina ${when}`;
+  const note = r.note ?? (days > 1 && r.type !== "toma" && r.type !== "stock" ? fmtDate(r.date) : "");
+  return { title: label[r.type], body: [text, note].filter(Boolean).join(" · ").slice(0, 200), tag: r.key };
+}
+
+export const deliver: Send = (to, message, icon) =>
   webpush.sendNotification(
     { endpoint: to.endpoint, keys: { p256dh: to.p256dh, auth: to.auth } },
-    JSON.stringify({ title: APP_NAME, body, icon }),
+    JSON.stringify({ ...message, icon }),
     { vapidDetails: { subject: to.origin, ...vapidKeys() }, TTL: 3600, timeout: 10_000 },
   );
 
 /** Sends one message to a subscription, forgetting it if the push service no longer knows it. */
-export async function sendTo(db: Db, to: Subscription, body: string, male: boolean, send: Send = deliver) {
+export async function sendTo(db: Db, to: Subscription, message: Message, male: boolean, send: Send = deliver) {
   try {
-    await send(to, body, male ? "/m-icon-512.png" : "/icon-512.png");
+    await send(to, message, male ? "/m-icon-512.png" : "/icon-512.png");
     return true;
   } catch (e) {
     const status = (e as { statusCode?: number }).statusCode;
@@ -78,8 +101,18 @@ export async function sendDue(db: Db, at: { today: string; time: string }, send:
   for (const { to, profile } of rows) {
     const list = await activeReminders(db, to.userId, at.today, profile.settings);
     const next = due(list, to.sent, at.today, at.time);
-    const n = next.fresh.length;
-    if (n && !(await sendTo(db, to, n === 1 ? "Tens um lembrete." : `Tens ${n} lembretes.`, profile.sex === "masculino", send))) continue;
+    if (next.fresh.length) {
+      const male = profile.sex === "masculino";
+      const news = next.fresh.map((k) => list.find((r) => k === r.key || k === `${r.key}!`)!);
+      const rest = news.length - AT_ONCE;
+      const messages = profile.settings.pushDetails === false ? [generic(news.length)] : [
+        ...news.slice(0, AT_ONCE).map((r) => describe(r, at.today)),
+        ...(rest > 0 ? [{ title: APP_NAME, body: rest === 1 ? "E mais 1 lembrete." : `E mais ${rest} lembretes.`, tag: "lembretes" }] : []),
+      ];
+      let ok = true;
+      for (const m of messages) if (!(ok = await sendTo(db, to, m, male, send))) break;
+      if (!ok) continue;
+    }
     await db.update(s.pushSubscriptions).set({ sent: next.sent }).where(eq(s.pushSubscriptions.id, to.id));
   }
 }

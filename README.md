@@ -19,7 +19,7 @@ Módulo opcional: só recolhe dados depois de ativado. Calendário de períodos,
 
 Em **Definições → Notificações** ligam-se avisos no telemóvel: medicação na hora seguinte à toma marcada, os restantes lembretes a partir das 09:00. Precisam de HTTPS; no iPhone, só com a app instalada no ecrã principal.
 
-O texto é sempre genérico ("Tens um lembrete"). A entrega passa pelo serviço de notificações do fabricante (Apple, Google, Mozilla ou Microsoft), que recebe o endereço do dispositivo, a hora e o domínio da app. Terminar a sessão deixa de enviar avisos para esse dispositivo até voltares a entrar. A identidade do servidor é derivada da `APP_KEY`.
+Cada aviso diz o tipo e o detalhe do lembrete (no máximo três de cada vez, mais um resumo). O conteúdo vai cifrado, mas vê-se no ecrã bloqueado: em Definições pode desligar-se "Mostrar detalhes". A entrega passa pelo serviço de notificações do fabricante (Apple, Google, Mozilla ou Microsoft), que recebe o endereço do dispositivo, a hora e o domínio da app, mas não consegue ler o texto. Terminar a sessão deixa de enviar avisos para esse dispositivo até voltares a entrar. A identidade do servidor é derivada da `APP_KEY`.
 
 ## Face ID
 

@@ -13,7 +13,7 @@ import { importData } from "@/lib/backup";
 import { pushEndpoint, sendTo } from "@/lib/push";
 import { loadDemo, removeDemo } from "@/lib/demo";
 import { cycleData, deleteAllCycleData, deleteEntry, saveDay, savePeriod } from "@/lib/cycle";
-import { addDays, COMMON_THEMES, FEMALE_THEMES, fmtDate, MALE_THEMES, today } from "@/lib/format";
+import { APP_NAME, addDays, COMMON_THEMES, FEMALE_THEMES, fmtDate, MALE_THEMES, today } from "@/lib/format";
 import * as passkey from "@/lib/passkeys";
 import type { AuthenticationResponseJSON, RegistrationResponseJSON } from "@simplewebauthn/server";
 import { deleteRecord, getRecord, listRecords, logDose, saveRecord, setHabitValue, sniff, TABLES, UserError, type ResourceKey } from "@/lib/records";
@@ -271,9 +271,16 @@ export async function pushTestAction(endpoint: string): Promise<Result> {
     const { db, user, profile } = await requireUser();
     const [to] = await db.select().from(s.pushSubscriptions).where(mine(user.id, String(endpoint)));
     if (!to) throw new UserError("Desliga e volta a ligar as notificações neste dispositivo.");
-    if (!(await sendTo(db, to, "As notificações estão a funcionar.", profile.sex === "masculino")))
+    if (!(await sendTo(db, to, { title: APP_NAME, body: "As notificações estão a funcionar.", tag: "teste" }, profile.sex === "masculino")))
       throw new UserError("O serviço de notificações recusou o envio. Desliga, volta a ligar e tenta outra vez.");
     return { message: "Enviada. Deve aparecer dentro de instantes." };
+  });
+}
+
+export async function pushDetailsAction(show: boolean): Promise<Result> {
+  return run(async () => {
+    await patchSettings({ pushDetails: show === true });
+    return { message: "Guardado" };
   });
 }
 

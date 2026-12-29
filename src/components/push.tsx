@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { pushSubscribeAction, pushTestAction, pushUnsubscribeAction } from "@/app/actions";
+import { pushDetailsAction, pushSubscribeAction, pushTestAction, pushUnsubscribeAction } from "@/app/actions";
 
 /** Which account turned notifications on in this browser, so another one is never enrolled by itself. */
 const OWNER = "push-user";
@@ -21,7 +21,8 @@ export function PushSync({ userId }: { userId: string }) {
   return null;
 }
 
-export function PushSettings({ userId, publicKey }: { userId: string; publicKey: string }) {
+export function PushSettings({ userId, publicKey, details }: { userId: string; publicKey: string; details: boolean }) {
+  const [showDetails, setShowDetails] = useState(details);
   const [state, setState] = useState<"a ver" | "sem suporte" | "desligadas" | "ligadas">("a ver");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -80,6 +81,15 @@ export function PushSettings({ userId, publicKey }: { userId: string; publicKey:
           <button type="button" className="btn" disabled={busy} onClick={disable}>Desligar</button>
         </>
       ) : <button type="button" className="btn btn-primary" disabled={busy} onClick={enable}>Ligar notificações</button>}
+      <label className="mt-1 flex w-full items-start gap-2 text-sm">
+        <input type="checkbox" className="mt-0.5 size-4 accent-sage-deep" checked={showDetails} disabled={busy}
+          onChange={(e) => {
+            const show = e.target.checked;
+            setShowDetails(show);
+            void attempt(async () => (await pushDetailsAction(show)).message);
+          }} />
+        <span>Mostrar detalhes<span className="block text-muted">Ficam visíveis no ecrã bloqueado. Vale para todos os teus dispositivos.</span></span>
+      </label>
       {message && <p role="status" className="w-full text-sm text-muted">{message}</p>}
     </div>
   );

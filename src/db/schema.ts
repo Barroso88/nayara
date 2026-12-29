@@ -94,6 +94,7 @@ export type Settings = {
   widgetOrder?: string[];
   hiddenWidgets?: string[];
   auditMonths?: number;
+  pushDetails?: boolean; // undefined means yes
   cycleEnabled?: boolean;
   cyclePregnancy?: boolean;
   cycleInAgenda?: boolean;

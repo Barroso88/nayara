@@ -100,8 +100,8 @@ export default async function SettingsPage() {
         </Card>
 
         <Card title="Notificações">
-          <p className="mb-3 text-sm text-muted">Avisos de medicação à hora da toma, e dos restantes lembretes a partir das 09:00. O aviso diz apenas que tens um lembrete, sem dados de saúde, e passa pelo serviço da Apple ou da Google.</p>
-          <PushSettings userId={user.id} publicKey={vapidKeys().publicKey} />
+          <p className="mb-3 text-sm text-muted">Avisos de medicação à hora da toma, e dos restantes lembretes a partir das 09:00. O conteúdo vai cifrado até ao teu telemóvel.</p>
+          <PushSettings userId={user.id} publicKey={vapidKeys().publicKey} details={settings.pushDetails !== false} />
         </Card>
 
         <Card title="Face ID">

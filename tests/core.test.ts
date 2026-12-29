@@ -12,7 +12,7 @@ import { analyze, cycleData, dayMarks, deleteAllCycleData, deleteEntry, saveDay,
 import { loadDemo, removeDemo } from "@/lib/demo";
 import { addDays, addMonths, today } from "@/lib/format";
 import { addPasskey, authenticationOptions, passkeyLogin, registrationOptions, removePasskey } from "@/lib/passkeys";
-import { due, pushEndpoint, sendDue, sendTo, vapidKeys } from "@/lib/push";
+import { describe as describeReminder, due, pushEndpoint, sendDue, sendTo, vapidKeys } from "@/lib/push";
 import { deleteRecord, getRecord, listRecords, logDose, readFile, saveRecord, setHabitValue } from "@/lib/records";
 import { activeReminders, setReminderState } from "@/lib/reminders";
 
@@ -431,6 +431,12 @@ describe("notificações", () => {
     expect(due(list, tarde.sent, "2030-01-05", "09:00").fresh).toEqual(["consulta:1:2030-01-05!"]);
   });
 
+  it("descreve cada lembrete pelo tipo, sem repetir o que o título já diz", () => {
+    const r = (type: "consulta" | "vacina", title: string, date: string, note?: string) => describeReminder({ key: `${type}:1:${date}`, type, title, date, href: "/", note }, "2030-01-02");
+    expect(r("consulta", "Consulta de Urologia", "2030-01-03", "10:30 · Clínica Exemplo")).toMatchObject({ title: "Consulta amanhã", body: "Urologia · 10:30 · Clínica Exemplo" });
+    expect(r("vacina", "Próxima dose prevista: Gripe", "2030-01-02")).toMatchObject({ title: "Vacina prevista hoje", body: "Gripe" });
+  });
+
   it("só aceita endereços de serviços conhecidos", () => {
     expect(pushEndpoint("https://web.push.apple.com/abc")).toBe(true);
     expect(pushEndpoint("https://fcm.googleapis.com/fcm/send/abc")).toBe(true);
@@ -448,18 +454,25 @@ describe("notificações", () => {
     const keys = { p256dh: browser.generateKeys().toString("base64url"), auth: randomBytes(16).toString("base64url") };
     const values = { userId: eva, sessionId, endpoint: "https://web.push.apple.com/x", ...keys, origin: "https://app.example.test" };
     await db.insert(s.pushSubscriptions).values(values);
-    const sentBodies: string[] = [];
-    await sendDue(db, { today: today(), time: "10:00" }, async (_, body) => sentBodies.push(body));
-    await sendDue(db, { today: today(), time: "10:01" }, async (_, body) => sentBodies.push(body));
-    expect(sentBodies).toHaveLength(1);
-    expect(sentBodies[0]).toMatch(/^Tens (um lembrete|\d+ lembretes)\.$/);
+    const got: { title: string; body: string }[] = [];
+    await sendDue(db, { today: today(), time: "10:00" }, async (_, m) => got.push(m));
+    await sendDue(db, { today: today(), time: "10:01" }, async (_, m) => got.push(m));
+    expect(got).toEqual([expect.objectContaining({ title: "Tarefa para hoje", body: "Assunto privado" })]);
+
+    // With details off nothing about the reminder leaves the server.
+    await db.update(s.profiles).set({ settings: { pushDetails: false } }).where(eq(s.profiles.userId, eva));
+    await db.update(s.pushSubscriptions).set({ sent: [] });
+    got.length = 0;
+    await sendDue(db, { today: today(), time: "10:02" }, async (_, m) => got.push(m));
+    expect(JSON.stringify(got)).not.toContain("privado");
+    expect(got[0]!.body).toBe("Tens um lembrete.");
 
     // The real library accepts the derived server keys and encrypts for the browser's keys.
     const request = webpush.generateRequestDetails({ endpoint: values.endpoint, keys }, "olá", { vapidDetails: { subject: values.origin, ...vapidKeys() } });
     expect(request.headers.Authorization).toMatch(/^vapid t=/);
 
     const [sub] = await db.select().from(s.pushSubscriptions);
-    await sendTo(db, sub!, "x", false, async () => { throw { statusCode: 410 }; });
+    await sendTo(db, sub!, { title: "t", body: "x", tag: "x" }, false, async () => { throw { statusCode: 410 }; });
     expect(await db.select().from(s.pushSubscriptions)).toHaveLength(0);
 
     await db.insert(s.pushSubscriptions).values(values);
