@@ -8,7 +8,7 @@ import { requireUser } from "@/lib/session";
 
 export const metadata = { title: "A dois" };
 
-const hero = "rounded-[1.5rem] border border-[#c9a15f] bg-gradient-to-br from-[#5c1a30] via-[#8e2f45] to-[#b35a4a] p-5 text-white";
+const hero = "card noite !p-5";
 
 export default async function Couple() {
   const { db, user } = await requireUser();

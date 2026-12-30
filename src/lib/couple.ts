@@ -109,7 +109,7 @@ export async function ask(db: Db, userId: string, positionId = "", date = today(
     const row = await pickOf(db, userId, positionId);
     if (row.kind !== "posicao" || row.off.length) throw new UserError("Essa posição não está no sorteio.");
   }
-  const made = await db.insert(s.coupleInvites).values({ coupleId: id, fromId: userId, date, positionId: positionId || null }).onConflictDoNothing().returning();
+  const made = await db.insert(s.coupleInvites).values({ coupleId: id, fromId: userId, date, positionId: positionId || null, fromBox: !!positionId }).onConflictDoNothing().returning();
   return made.length ? { userId: partner.id, key: `adois:ask-${id}:${date}` } : null;
 }
 
@@ -142,7 +142,7 @@ export async function reply(db: Db, userId: string, answer: string, date = today
   const row = await todays(db, id, date);
   if (!row || row.fromId === userId || row.answer) throw new UserError("Não há nenhum pedido à tua espera.");
   const yes = answer === "aceito";
-  await db.update(s.coupleInvites).set({ answer, placeId: yes ? await drawOne(db, id, "local", null) : null, positionId: yes ? row.positionId ?? await drawOne(db, id, "posicao", null) : row.positionId }).where(onDay(id, date));
+  await db.update(s.coupleInvites).set({ answer, placeId: yes && !row.fromBox ? await drawOne(db, id, "local", null) : null, positionId: yes ? row.positionId ?? await drawOne(db, id, "posicao", null) : row.positionId }).where(onDay(id, date));
   return { userId: partner.id, key: `adois:answer-${id}:${date}` };
 }
 
@@ -150,7 +150,7 @@ export async function redraw(db: Db, userId: string, date = today()) {
   const { id } = await space(db, userId);
   const row = await todays(db, id, date);
   if (row?.answer !== "aceito") throw new UserError("Ainda não há nada para sortear.");
-  await db.update(s.coupleInvites).set({ placeId: await drawOne(db, id, "local", row.placeId), positionId: await drawOne(db, id, "posicao", row.positionId) }).where(onDay(id, date));
+  await db.update(s.coupleInvites).set({ placeId: row.fromBox ? null : await drawOne(db, id, "local", row.placeId), positionId: await drawOne(db, id, "posicao", row.positionId) }).where(onDay(id, date));
 }
 
 async function picks(db: Db, coupleId: string, userId: string) {
@@ -287,7 +287,7 @@ export async function view(db: Db, userId: string, date = today()) {
   const all = await picks(db, id, userId);
   const row = await todays(db, id, date);
   const invite = row ? {
-    mine: row.fromId === userId, answer: row.answer as (typeof REPLIES)[number] | null,
+    mine: row.fromId === userId, box: row.fromBox, answer: row.answer as (typeof REPLIES)[number] | null,
     place: all.find((x) => x.id === row.placeId) ?? null, position: all.find((x) => x.id === row.positionId) ?? null,
   } : null;
   return {

@@ -440,6 +440,7 @@ export const coupleInvites = pgTable("couple_invites", {
   answer: text("answer"), // "aceito" | "mimos" | "amanha"
   placeId: uuid("place_id"),
   positionId: uuid("position_id"),
+  fromBox: boolean("from_box").notNull().default(false), // proposed out of the surprise box
 }, (t) => [unique("couple_invites_once").on(t.coupleId, t.date)]);
 
 /** The two lists the draw picks from. Either person can take an entry out of it. */

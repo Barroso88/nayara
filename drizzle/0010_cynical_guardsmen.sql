@@ -1,0 +1,1 @@
+ALTER TABLE "couple_invites" ADD COLUMN "from_box" boolean DEFAULT false NOT NULL;

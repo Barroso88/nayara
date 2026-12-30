@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { coupleAction, coupleForm } from "@/app/actions";
+import { Accepted, HeartRing } from "./adois/hearts";
 import { toast } from "./client";
 
 function useAct() {
@@ -15,11 +16,11 @@ function useAct() {
 }
 
 type Pick = { id: string; kind: string; name: string; note: string; off: boolean; offByMe: boolean; own: boolean; image: boolean };
-type Invite = { mine: boolean; answer: "aceito" | "mimos" | "amanha" | null; place: Pick | null; position: Pick | null } | null;
+type Invite = { mine: boolean; box: boolean; answer: "aceito" | "mimos" | "amanha" | null; place: Pick | null; position: Pick | null } | null;
 
-const HERO = "rounded-[1.5rem] border border-[#c9a15f] bg-gradient-to-br from-[#5c1a30] via-[#8e2f45] to-[#b35a4a] p-6 text-center text-white";
-const light = "w-full rounded-2xl border border-[#d8b26e] py-2.5 text-sm font-semibold";
-const gold = "w-full rounded-2xl bg-[#d8b26e] py-2.5 text-sm font-semibold text-[#3a1220]";
+const HERO = "overflow-hidden rounded-[1.5rem] border border-[#c9a15f] bg-[#0d0508] py-6 text-center text-[#fbeee6]";
+const light = "w-full rounded-2xl border border-[#d8b26e] py-2.5 text-sm font-semibold transition-transform active:scale-[0.97]";
+const gold = "w-full rounded-2xl bg-[#e8b464] py-2.5 text-sm font-semibold text-[#2a0c14] transition-transform active:scale-[0.97]";
 
 // eslint-disable-next-line @next/next/no-img-element -- private, authenticated file
 const Picture = ({ pick, className }: { pick: Pick; className: string }) => <img src={`/api/a-dois/${pick.id}`} alt={pick.name} className={className} />;
@@ -35,50 +36,60 @@ const Proposal = ({ pick }: { pick: Pick }) => (
 export function Tonight({ invite, partner }: { invite: Invite; partner: string }) {
   const [pending, act] = useAct();
   const go = (what: string, value = "") => () => act(() => coupleAction(what, value));
-  const title = (text: string) => <p className="font-serif text-xl">{text}</p>;
+  const title = (text: string) => <p className="px-5 font-serif text-2xl italic text-[#f3d49a]">{text}</p>;
 
   return (
     <div className={HERO}>
       {!invite && (
         <>
-          <button type="button" disabled={pending} onClick={go("ask")} aria-label="Hoje apetece-me"
-            className="mx-auto mb-3 grid size-28 place-items-center rounded-full border-2 border-[#d8b26e] text-5xl">♡</button>
-          {title("Hoje apetece-me")}
-          <p className="text-sm opacity-80">{partner} recebe um aviso.</p>
+          {title("Hoje apetece-me...")}
+          <HeartRing label="Hoje apetece-me" disabled={pending} onTap={go("ask")} />
+          <p className="px-5 text-sm text-[#e0bab3]">Toca no coração · {partner} recebe um aviso</p>
         </>
       )}
       {invite && !invite.answer && invite.mine && (
-        <>
-          {title(`À espera de ${partner}`)}
-          {invite.position && <Proposal pick={invite.position} />}
+        <div className="px-5">
+          {title(`À espera de ${partner}...`)}
+          {invite.box && invite.position ? <Proposal pick={invite.position} /> : <HeartRing />}
           <button type="button" className={`${light} mt-4`} disabled={pending} onClick={go("withdraw")}>Retirar o pedido</button>
-        </>
+        </div>
       )}
       {invite && !invite.answer && !invite.mine && (
-        <>
+        <div className="px-5">
           {title(`${partner}: hoje apetece-me ♥`)}
-          {invite.position && <Proposal pick={invite.position} />}
+          {invite.box && invite.position ? <Proposal pick={invite.position} /> : <HeartRing />}
           <div className="mt-4 grid gap-2">
             <button type="button" className={gold} disabled={pending} onClick={go("reply", "aceito")}>Aceito</button>
             <button type="button" className={light} disabled={pending} onClick={go("reply", "mimos")}>Hoje só mimos</button>
             <button type="button" className={light} disabled={pending} onClick={go("reply", "amanha")}>Hoje não, amanhã sim?</button>
           </div>
-        </>
+        </div>
       )}
       {invite?.answer === "mimos" && title("Hoje só mimos 🤍")}
       {invite?.answer === "amanha" && title("Hoje não, amanhã sim?")}
-      {invite?.answer === "aceito" && (
-        <>
-          <p className="text-[11px] uppercase tracking-[0.15em] opacity-75">O sorteio de hoje</p>
-          <p className="mt-1 font-serif text-3xl">{invite.place?.name ?? "Onde quiserem"}</p>
-          <div className="mx-auto my-3 h-px w-16 bg-[#d8b26e]" />
-          {title(invite.position?.name ?? "Como quiserem")}
-          {invite.position?.note && <p className="mt-1 text-sm opacity-85">{invite.position.note}</p>}
-          {invite.position?.image && <Picture pick={invite.position} className="mx-auto mt-3 max-h-64 rounded-2xl bg-white object-contain" />}
-          <button type="button" className={`${light} mt-4`} disabled={pending} onClick={go("redraw")}>Sortear outra vez</button>
-        </>
-      )}
+      {invite?.answer === "aceito" && <Drawn invite={invite} partner={partner} pending={pending} redraw={go("redraw")} />}
     </div>
+  );
+}
+
+/** Accepted: the animation, and under it what was drawn. */
+function Drawn({ invite, partner, pending, redraw }: { invite: NonNullable<Invite>; partner: string; pending: boolean; redraw: () => void }) {
+  const [lit, setLit] = useState(false);
+  const [shown, setShown] = useState(false);
+  const waiting = invite.mine ? `À espera de ${partner}...` : "Aceitaste...";
+  const done = invite.mine ? `${partner} aceitou ♥` : "Aceitaste ♥";
+  return (
+    <>
+      <p aria-live="polite" className="px-5 font-serif text-2xl italic text-[#f3d49a]">{lit ? done : waiting}</p>
+      <Accepted box={invite.box} seenKey={`${new Date().toDateString()}:${invite.box}:${invite.mine}`} onLit={() => setLit(true)} onReveal={() => setShown(true)} />
+      <div className={`px-5 transition-[opacity,transform] duration-700 ease-[cubic-bezier(0.23,1,0.32,1)] ${shown ? "" : "pointer-events-none translate-y-3 opacity-0 motion-reduce:translate-y-0"}`}>
+        {!invite.box && <p className="mb-1 font-serif text-3xl italic text-[#f3d49a]">{invite.place?.name ?? "Onde quiserem"}</p>}
+        <p className={invite.box ? "font-serif text-2xl italic text-[#f3d49a]" : "font-serif text-xl"}>{invite.position?.name ?? "Como quiserem"}</p>
+        {invite.position?.note && <p className="mt-1 text-sm opacity-85">{invite.position.note}</p>}
+        {invite.position?.image && <Picture pick={invite.position} className="mx-auto mt-3 max-h-64 rounded-2xl bg-white object-contain" />}
+        <button type="button" className={`${light} mt-4`} disabled={pending} onClick={redraw}>Sortear outra vez</button>
+      </div>
+    </>
   );
 }
 

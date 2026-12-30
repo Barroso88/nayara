@@ -707,7 +707,11 @@ describe("a dois", () => {
     await couple.ask(db, a, box.id, "2031-01-05");
     expect((await couple.view(db, b, "2031-01-05")).invite).toMatchObject({ mine: false, answer: null, position: { id: box.id } });
     await couple.reply(db, b, "aceito", "2031-01-05");
-    expect((await couple.view(db, b, "2031-01-05")).invite!.position!.id).toBe(box.id);
+    // A box proposal only sets the position: no place, not even when drawn again.
+    expect((await couple.view(db, b, "2031-01-05")).invite).toMatchObject({ box: true, place: null, position: { id: box.id } });
+    await couple.redraw(db, a, "2031-01-05");
+    const again = (await couple.view(db, a, "2031-01-05")).invite!;
+    expect([again.place, again.position!.id === box.id]).toEqual([null, false]);
 
     await couple.sendMessage(db, a, "Recado inventado");
     expect((await couple.coupleReminders(db, b, "2031-01-02")).map((r) => r.title)).toEqual(["Tens um recado"]);

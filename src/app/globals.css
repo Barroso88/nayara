@@ -165,3 +165,11 @@ html .adois :is(h1, h2, .font-serif) { font-family: var(--font-serif); letter-sp
   100% { opacity: 1; transform: perspective(900px); }
 }
 @media (prefers-reduced-motion: reduce) { .surprise-card { animation: none; } }
+
+/* "A dois" fields: the dark of the surprise box, gold edge and gold italic titles. */
+.adois .card { border-color: #c9a15f; border-radius: 1.5rem; background: radial-gradient(120% 90% at 50% 0%, #5a2132, #26101a 55%, #0c0408); }
+html .adois :is(h2, summary, .label) { color: #f3d49a; font-family: var(--font-serif); font-style: italic; }
+.adois .label { font-size: 1rem; }
+.adois .input { background: #170a10; }
+.adois .btn { border-color: #c9a15f; background: transparent; }
+.adois .btn-primary { border-color: #e8b464; background: #e8b464; color: #2a0c14; font-weight: 600; }
