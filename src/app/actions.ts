@@ -321,6 +321,7 @@ export async function coupleForm(form: FormData): Promise<Result> {
   return run(async () => {
     const { db, user } = await requireUser();
     if (str(form, "what") === "pick") return void (await couple.addPick(db, user.id, str(form, "kind"), str(form, "name"), str(form, "note")));
+    if (str(form, "what") === "editPick") return void (await couple.editPick(db, user.id, str(form, "pickId"), str(form, "name"), str(form, "note")));
     if (str(form, "what") === "image") {
       const file = form.get("file");
       if (!(file instanceof File) || !file.size) throw new UserError("Escolhe uma imagem.");

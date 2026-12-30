@@ -688,6 +688,15 @@ describe("a dois", () => {
     await expect(couple.readImage(db, c, position)).rejects.toThrow("disponível");
     await expect(couple.setImage(db, a, position, Buffer.from("texto qualquer"))).rejects.toThrow("imagens");
 
+    // Either person can change or delete any entry, the ready-made ones included.
+    await couple.editPick(db, b, position, "Nome inventado", "Explicação inventada");
+    expect((await couple.view(db, a)).picks.find((x) => x.id === position)).toMatchObject({ name: "Nome inventado", note: "Explicação inventada" });
+    await expect(couple.editPick(db, c, position, "Outro", "")).rejects.toThrow("disponível");
+    await expect(couple.editPick(db, a, position, " ", "")).rejects.toThrow("Escreve");
+    await couple.removePick(db, b, places[2]!.id);
+    await expect(couple.removePick(db, c, places[3]!.id)).rejects.toThrow("disponível");
+    expect((await couple.view(db, a)).picks.filter((x) => x.kind === "local")).toHaveLength(places.length - 1);
+
     const [first, second] = (await couple.view(db, a)).wishes;
     await couple.answerWish(db, a, first!.id, "não");
     await couple.answerWish(db, b, first!.id, "quero");

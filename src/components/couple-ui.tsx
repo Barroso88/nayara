@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { coupleAction, coupleForm } from "@/app/actions";
 import { Accepted, HeartRing } from "./adois/hearts";
-import { toast } from "./client";
+import { ActionButton, toast } from "./client";
 
 function useAct() {
   const [pending, start] = useTransition();
@@ -112,9 +112,26 @@ function AddPick({ kind, label }: { kind: "local" | "posicao"; label: string }) 
   );
 }
 
+function EditPick({ pick, done }: { pick: Pick; done: () => void }) {
+  const [pending, send] = useForm(done);
+  return (
+    <form className="grid gap-2" onSubmit={(e) => { e.preventDefault(); send(new FormData(e.currentTarget)); }}>
+      <input type="hidden" name="what" value="editPick" />
+      <input type="hidden" name="pickId" value={pick.id} />
+      <input name="name" className="input" aria-label="Nome" defaultValue={pick.name} maxLength={60} required autoFocus />
+      {pick.kind === "posicao" && <input name="note" className="input" aria-label="Explicação" placeholder="Explicação (opcional)" defaultValue={pick.note} maxLength={300} />}
+      <div className="flex gap-2">
+        <button className="btn btn-sm btn-primary" disabled={pending}>Guardar</button>
+        <button type="button" className="btn btn-sm" onClick={done}>Cancelar</button>
+      </div>
+    </form>
+  );
+}
+
 export function Lists({ picks }: { picks: Pick[] }) {
   const [pending, act] = useAct();
   const [sending, send] = useForm();
+  const [editing, setEditing] = useState("");
   const go = (what: string, id: string) => () => act(() => coupleAction(what, id));
   return (
     <>
@@ -124,10 +141,14 @@ export function Lists({ picks }: { picks: Pick[] }) {
           <ul className="mt-1 divide-y divide-line">
             {picks.filter((p) => p.kind === kind).map((p) => (
               <li key={p.id} className="py-3">
-                <p className={`font-serif ${p.off ? "text-muted line-through" : ""}`}>{p.name}</p>
-                {p.note && <p className="text-xs text-muted">{p.note}</p>}
+                {editing === p.id ? <EditPick pick={p} done={() => setEditing("")} /> : (
+                  <>
+                    <p className={`font-serif ${p.off ? "text-muted line-through" : ""}`}>{p.name}</p>
+                    {p.note && <p className="text-xs text-muted">{p.note}</p>}
+                  </>
+                )}
                 {p.image && <Picture pick={p} className="mt-2 max-h-40 rounded-xl bg-white object-contain" />}
-                <div className="mt-2 flex flex-wrap items-center gap-2">
+                <div className={editing === p.id ? "hidden" : "mt-2 flex flex-wrap items-center gap-2"}>
                   {p.off && !p.offByMe ? <span className="chip">fora do sorteio</span>
                     : <button type="button" className="btn btn-sm" disabled={pending} onClick={go("togglePick", p.id)}>{p.offByMe ? "Repor no sorteio" : "Tirar do sorteio"}</button>}
                   {kind === "posicao" && (p.image
@@ -142,7 +163,8 @@ export function Lists({ picks }: { picks: Pick[] }) {
                             send(form);
                           }} />
                       </label>)}
-                  {p.own && <button type="button" className="text-xs text-muted underline" disabled={pending} onClick={go("removePick", p.id)}>Apagar</button>}
+                  <button type="button" className="btn btn-sm" onClick={() => setEditing(p.id)}>Editar</button>
+                  <ActionButton className="btn btn-sm btn-danger" confirm={`Apagar "${p.name}"${p.image ? " e a sua imagem" : ""}? Desaparece para os dois.`} action={coupleAction.bind(null, "removePick", p.id)}>Apagar</ActionButton>
                 </div>
               </li>
             ))}

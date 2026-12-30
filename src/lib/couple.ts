@@ -187,9 +187,15 @@ export async function togglePick(db: Db, userId: string, pickId: string) {
   await db.update(s.couplePicks).set({ off }).where(eq(s.couplePicks.id, row.id));
 }
 
+/** Both may change or delete any entry, including the ones the space started with. */
+export async function editPick(db: Db, userId: string, pickId: string, name: string, note: string) {
+  const row = await pickOf(db, userId, pickId);
+  const about = note.trim().slice(0, 300);
+  await db.update(s.couplePicks).set({ name: encryptText(parse(Text(60), name)), note: about ? encryptText(about) : null }).where(eq(s.couplePicks.id, row.id));
+}
+
 export async function removePick(db: Db, userId: string, pickId: string) {
   const row = await pickOf(db, userId, pickId);
-  if (row.createdBy !== userId) throw new UserError("Só quem a juntou a pode apagar.");
   await db.delete(s.couplePicks).where(eq(s.couplePicks.id, row.id));
 }
 
