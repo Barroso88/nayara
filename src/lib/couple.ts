@@ -103,10 +103,22 @@ const todays = async (db: Db, coupleId: string, date: string) =>
 const onDay = (coupleId: string, date: string) => and(eq(s.coupleInvites.coupleId, coupleId), eq(s.coupleInvites.date, date));
 
 /** Tells the other person. Returns who to notify, or nothing when today's request already exists. */
-export async function ask(db: Db, userId: string, date = today()) {
+export async function ask(db: Db, userId: string, positionId = "", date = today()) {
   const { id, partner } = await space(db, userId);
-  const made = await db.insert(s.coupleInvites).values({ coupleId: id, fromId: userId, date }).onConflictDoNothing().returning();
+  if (positionId) {
+    const row = await pickOf(db, userId, positionId);
+    if (row.kind !== "posicao" || row.off.length) throw new UserError("Essa posição não está no sorteio.");
+  }
+  const made = await db.insert(s.coupleInvites).values({ coupleId: id, fromId: userId, date, positionId: positionId || null }).onConflictDoNothing().returning();
   return made.length ? { userId: partner.id, key: `adois:ask-${id}:${date}` } : null;
+}
+
+/** What comes out of the surprise box. Nothing is saved or sent until the person proposes it. */
+export async function surprise(db: Db, userId: string, previous = "") {
+  const { id } = await space(db, userId);
+  const drawn = await drawOne(db, id, "posicao", previous || null);
+  if (!drawn) throw new UserError("Não há posições no sorteio. Repõe alguma nas vossas listas.");
+  return (await picks(db, id, userId)).find((x) => x.id === drawn)!;
 }
 
 /** Only while it has no answer. */
@@ -130,7 +142,7 @@ export async function reply(db: Db, userId: string, answer: string, date = today
   const row = await todays(db, id, date);
   if (!row || row.fromId === userId || row.answer) throw new UserError("Não há nenhum pedido à tua espera.");
   const yes = answer === "aceito";
-  await db.update(s.coupleInvites).set({ answer, placeId: yes ? await drawOne(db, id, "local", null) : null, positionId: yes ? await drawOne(db, id, "posicao", null) : null }).where(onDay(id, date));
+  await db.update(s.coupleInvites).set({ answer, placeId: yes ? await drawOne(db, id, "local", null) : null, positionId: yes ? row.positionId ?? await drawOne(db, id, "posicao", null) : row.positionId }).where(onDay(id, date));
   return { userId: partner.id, key: `adois:answer-${id}:${date}` };
 }
 

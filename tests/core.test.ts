@@ -659,8 +659,8 @@ describe("a dois", () => {
     await couple.accept(db, b);
     await expect(couple.view(db, c)).rejects.toThrow("disponível");
 
-    expect(await couple.ask(db, a, "2031-01-01")).toMatchObject({ userId: b });
-    expect(await couple.ask(db, b, "2031-01-01")).toBeNull();
+    expect(await couple.ask(db, a, "", "2031-01-01")).toMatchObject({ userId: b });
+    expect(await couple.ask(db, b, "", "2031-01-01")).toBeNull();
     expect((await couple.coupleReminders(db, b, "2031-01-01")).map((r) => r.title)).toEqual(["Tens uma novidade"]);
     await expect(couple.reply(db, a, "aceito", "2031-01-01")).rejects.toThrow("pedido");
 
@@ -697,6 +697,17 @@ describe("a dois", () => {
     await couple.answerWish(db, b, second!.id, "quero");
     expect((await couple.view(db, b)).wishes[1]!.match).toBe("quero");
     await expect(couple.answerWish(db, c, second!.id, "quero")).rejects.toThrow("disponível");
+
+    // The surprise box: what comes out can be proposed, and accepting keeps it.
+    const box = await couple.surprise(db, a);
+    expect(box.kind).toBe("posicao");
+    expect((await couple.surprise(db, a, box.id)).id).not.toBe(box.id);
+    await expect(couple.surprise(db, c)).rejects.toThrow("disponível");
+    await expect(couple.ask(db, a, places[0]!.id, "2031-01-05")).rejects.toThrow("sorteio");
+    await couple.ask(db, a, box.id, "2031-01-05");
+    expect((await couple.view(db, b, "2031-01-05")).invite).toMatchObject({ mine: false, answer: null, position: { id: box.id } });
+    await couple.reply(db, b, "aceito", "2031-01-05");
+    expect((await couple.view(db, b, "2031-01-05")).invite!.position!.id).toBe(box.id);
 
     await couple.sendMessage(db, a, "Recado inventado");
     expect((await couple.coupleReminders(db, b, "2031-01-02")).map((r) => r.title)).toEqual(["Tens um recado"]);

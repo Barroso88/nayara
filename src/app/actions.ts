@@ -293,7 +293,7 @@ export async function coupleAction(what: string, value: string): Promise<Result>
     else if (what === "accept") await couple.accept(db, user.id);
     else if (what === "leave") await couple.leave(db, user.id);
     else if (what === "ask" || what === "reply") {
-      const tell = what === "ask" ? await couple.ask(db, user.id) : await couple.reply(db, user.id, value);
+      const tell = what === "ask" ? await couple.ask(db, user.id, value) : await couple.reply(db, user.id, value);
       if (tell) await pushNow(db, tell.userId, tell.key);
     }
     else if (what === "withdraw") await couple.withdraw(db, user.id);
@@ -306,6 +306,15 @@ export async function coupleAction(what: string, value: string): Promise<Result>
     else throw new UserError("Ação desconhecida.");
     if (what === "accept" || what === "leave") await auth.audit(db, user.id, what === "accept" ? "espaço a dois aberto" : "espaço a dois fechado");
   });
+}
+
+export async function surpriseAction(previous: string) {
+  let pick: Awaited<ReturnType<typeof couple.surprise>> | null = null;
+  const result = await run(async () => {
+    const { db, user } = await requireUser();
+    pick = await couple.surprise(db, user.id, previous);
+  });
+  return { result, pick: pick as Awaited<ReturnType<typeof couple.surprise>> | null };
 }
 
 export async function coupleForm(form: FormData): Promise<Result> {

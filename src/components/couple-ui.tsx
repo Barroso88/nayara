@@ -24,6 +24,14 @@ const gold = "w-full rounded-2xl bg-[#d8b26e] py-2.5 text-sm font-semibold text-
 // eslint-disable-next-line @next/next/no-img-element -- private, authenticated file
 const Picture = ({ pick, className }: { pick: Pick; className: string }) => <img src={`/api/a-dois/${pick.id}`} alt={pick.name} className={className} />;
 
+const Proposal = ({ pick }: { pick: Pick }) => (
+  <div className="mt-3">
+    <p className="font-serif text-lg">{pick.name}</p>
+    {pick.note && <p className="text-sm opacity-85">{pick.note}</p>}
+    {pick.image && <Picture pick={pick} className="mx-auto mt-2 max-h-64 rounded-2xl bg-white object-contain" />}
+  </div>
+);
+
 export function Tonight({ invite, partner }: { invite: Invite; partner: string }) {
   const [pending, act] = useAct();
   const go = (what: string, value = "") => () => act(() => coupleAction(what, value));
@@ -42,12 +50,14 @@ export function Tonight({ invite, partner }: { invite: Invite; partner: string }
       {invite && !invite.answer && invite.mine && (
         <>
           {title(`À espera de ${partner}`)}
+          {invite.position && <Proposal pick={invite.position} />}
           <button type="button" className={`${light} mt-4`} disabled={pending} onClick={go("withdraw")}>Retirar o pedido</button>
         </>
       )}
       {invite && !invite.answer && !invite.mine && (
         <>
           {title(`${partner}: hoje apetece-me ♥`)}
+          {invite.position && <Proposal pick={invite.position} />}
           <div className="mt-4 grid gap-2">
             <button type="button" className={gold} disabled={pending} onClick={go("reply", "aceito")}>Aceito</button>
             <button type="button" className={light} disabled={pending} onClick={go("reply", "mimos")}>Hoje só mimos</button>

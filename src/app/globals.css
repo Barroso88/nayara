@@ -156,3 +156,12 @@ html[data-male="true"] .brand { text-transform: none; letter-spacing: -0.02em; f
 }
 :root:has(.adois) body { background: radial-gradient(120% 60% at 50% 0%, #4a1c2a, var(--bg) 70%) fixed, var(--bg); }
 html .adois :is(h1, h2, .font-serif) { font-family: var(--font-serif); letter-spacing: 0; }
+
+/* The card that comes out of the surprise box. */
+.surprise-card { animation: surprise-rise 2.2s cubic-bezier(0.23, 1, 0.32, 1); }
+@keyframes surprise-rise {
+  0% { opacity: 0; transform: perspective(900px) translateY(300px) scale(0.3) rotateY(-360deg); }
+  20% { opacity: 1; }
+  100% { opacity: 1; transform: perspective(900px); }
+}
+@media (prefers-reduced-motion: reduce) { .surprise-card { animation: none; } }

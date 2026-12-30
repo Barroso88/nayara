@@ -1,6 +1,7 @@
 import { coupleAction } from "@/app/actions";
 import { ActionButton } from "@/components/client";
 import { Lists, NightForm, Tonight, TextForm } from "@/components/couple-ui";
+import { SurpriseBox } from "@/components/surprise-box";
 import * as couple from "@/lib/couple";
 import { fmtLongDay } from "@/lib/format";
 import { requireUser } from "@/lib/session";
@@ -53,6 +54,7 @@ export default async function Couple() {
     <div className="adois mx-auto max-w-md space-y-3">
       {heading}
       <Tonight invite={data.invite} partner={data.partner.name} />
+      {!data.invite && <SurpriseBox partner={data.partner.name} />}
 
       {card(`De ${data.partner.name}`)}
       {data.received.length ? data.received.map((m, i) => (
