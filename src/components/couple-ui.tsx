@@ -154,7 +154,7 @@ export function Lists({ picks }: { picks: Pick[] }) {
                   {kind === "posicao" && (p.image
                     ? <button type="button" className="btn btn-sm" disabled={pending} onClick={go("removeImage", p.id)}>Remover imagem</button>
                     : <label className="btn btn-sm cursor-pointer">{sending ? "A enviar…" : "Juntar imagem"}
-                        <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" disabled={sending}
+                        <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="sr-only" disabled={sending}
                           onChange={(e) => {
                             const file = e.target.files?.[0];
                             if (!file) return;

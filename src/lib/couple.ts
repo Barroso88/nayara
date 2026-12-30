@@ -204,8 +204,9 @@ const MAX_IMAGE = 5 * 1024 * 1024;
 /** Keeps the image the couple chose for an entry, encrypted; without one, removes it. */
 export async function setImage(db: Db, userId: string, pickId: string, data: Buffer | null) {
   const row = await pickOf(db, userId, pickId);
-  const type = data && sniff(data);
-  if (data && !type?.startsWith("image/")) throw new UserError("Só são aceites imagens PNG, JPEG ou WebP.");
+  // GIF is only taken here, for animations; documents and profile photos stay as they were.
+  const type = data && (/^GIF8[79]a/.test(data.toString("latin1", 0, 6)) ? "image/gif" : sniff(data));
+  if (data && !type?.startsWith("image/")) throw new UserError("Só são aceites imagens PNG, JPEG, WebP ou GIF.");
   if (data && data.length > MAX_IMAGE) throw new UserError("A imagem tem mais de 5 MB.");
   await db.update(s.couplePicks).set({ image: data ? encryptBytes(data) : null, imageType: type }).where(eq(s.couplePicks.id, row.id));
 }

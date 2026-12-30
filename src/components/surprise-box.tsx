@@ -79,7 +79,7 @@ export function SurpriseBox({ partner }: { partner: string }) {
           ) : (
             <label className="grid h-32 cursor-pointer place-items-center rounded-xl border border-dashed border-[#b4677a] text-sm text-[#7a3a4b]">
               {pending ? "A enviar…" : "Juntar a vossa imagem"}
-              <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" disabled={pending}
+              <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="sr-only" disabled={pending}
                 onChange={(e) => { const file = e.target.files?.[0]; if (file) upload(file); }} />
             </label>
           )}

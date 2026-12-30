@@ -687,6 +687,8 @@ describe("a dois", () => {
     expect((await couple.readImage(db, b, position))!.data.equals(png)).toBe(true);
     await expect(couple.readImage(db, c, position)).rejects.toThrow("disponível");
     await expect(couple.setImage(db, a, position, Buffer.from("texto qualquer"))).rejects.toThrow("imagens");
+    await couple.setImage(db, a, position, Buffer.from("GIF89a animacao inventada"));
+    expect((await couple.readImage(db, b, position))!.type).toBe("image/gif");
 
     // Either person can change or delete any entry, the ready-made ones included.
     await couple.editPick(db, b, position, "Nome inventado", "Explicação inventada");
