@@ -6,6 +6,7 @@ import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { profiles } from "@/db/schema";
 import { sessionUser } from "./auth";
+import { LOOKS } from "./format";
 
 export const SESSION_COOKIE = "sessao_privada";
 
@@ -22,6 +23,17 @@ export const isMale = cache(async () => {
   if (!user) return (await cookies()).get(SEX_COOKIE)?.value === "masculino";
   const [profile] = await (await getDb()).select({ sex: profiles.sex }).from(profiles).where(eq(profiles.userId, user.id));
   return profile?.sex === "masculino";
+});
+
+/** Style and colours of the account; signed out, the last ones used on this device. */
+export const appearance = cache(async () => {
+  const [user, jar] = [await currentUser(), await cookies()];
+  const [profile] = user ? await (await getDb()).select({ settings: profiles.settings }).from(profiles).where(eq(profiles.userId, user.id)) : [];
+  const look = profile ? profile.settings.look : jar.get("visual")?.value;
+  return {
+    theme: profile?.settings.theme ?? jar.get("tema")?.value ?? "claro",
+    look: LOOKS.find((l) => l === look) ?? LOOKS[0],
+  };
 });
 
 /** The single authorization gate used by every page, action and route. */

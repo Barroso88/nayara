@@ -6,7 +6,7 @@ export function PageHeader({ title, intro, children }: { title: string; intro?: 
   return (
     <header className="rise mb-6 flex flex-wrap items-end justify-between gap-3">
       <div>
-        <h1 className="text-2xl sm:text-3xl">{title}</h1>
+        <h1 className="page-title">{title}</h1>
         {intro && <p className="mt-1 text-sm text-muted">{intro}</p>}
       </div>
       <div className="flex flex-wrap gap-2">{children}</div>
@@ -20,8 +20,8 @@ export function Card({ title, href, linkLabel = "Ver tudo", className = "", chil
   return (
     <section className={`card rise ${className}`}>
       {title && (
-        <div className="mb-3 flex items-baseline justify-between gap-2">
-          <h2 className="text-base sm:text-lg">{title}</h2>
+        <div className="card-head mb-4 flex items-baseline justify-between gap-2">
+          <h2 className="card-title">{title}</h2>
           {href && <Link href={href} className="text-xs font-medium text-sage-deep hover:underline">{linkLabel}</Link>}
         </div>
       )}
@@ -46,10 +46,10 @@ export const NewButton = ({ href, label }: { href: string; label: string }) => (
 
 export function Row({ href, title, detail, aside, lead }: { href: string; title: React.ReactNode; detail?: React.ReactNode; aside?: React.ReactNode; lead?: React.ReactNode }) {
   return (
-    <li className="flex items-center gap-3 border-b border-line py-2 last:border-0">
+    <li className="flex items-center gap-3 border-b border-line py-2.5 last:border-0 last:pb-0">
       {lead}
       <Link href={href} className="min-w-0 flex-1 rounded-lg py-1 hover:text-sage-deep">
-        <span className="block truncate text-sm font-medium">{title}</span>
+        <span className="block truncate text-base font-medium leading-snug">{title}</span>
         {detail && <span className="block truncate text-xs text-muted">{detail}</span>}
       </Link>
       {aside}

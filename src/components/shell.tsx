@@ -46,7 +46,7 @@ export function Shell({ name, reminders, photo, male, prefs, children }: { name:
   const shortcut = (tab: (typeof tabs)[number] | undefined) => {
     if (!tab) return <span />;
     const Icon = LOOK[tab.href][0];
-    return <Link href={tab.href} className={`flex min-w-0 flex-col items-center gap-1 py-2 text-[11px] ${under(tab.href) ? "text-sage-deep" : "text-muted"}`}><Icon size={20} /><span className="max-w-full truncate">{tab.label.split(/ e | & | de | Pessoal/)[0]}</span></Link>;
+    return <Link href={tab.href} className={`flex min-w-0 flex-col items-center gap-1 py-2 text-[11px] ${under(tab.href) ? "font-semibold text-sage-deep" : "text-muted"}`}><Icon size={20} /><span className="max-w-full truncate">{tab.label.split(/ e | & | de | Pessoal/)[0]}</span></Link>;
   };
 
   const nav = (
@@ -111,10 +111,10 @@ export function Shell({ name, reminders, photo, male, prefs, children }: { name:
           </div>
         </div>
       )}
-      <nav aria-label="Atalhos" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 items-end border-t border-line bg-card pb-[env(safe-area-inset-bottom)] lg:hidden">
-        <Link href="/dashboard" className={`flex flex-col items-center gap-1 py-2 text-[11px] ${under("/dashboard") ? "text-sage-deep" : "text-muted"}`}><Home size={20} />Início</Link>
+      <nav aria-label="Atalhos" className="tabbar fixed z-30 grid grid-cols-5 items-center lg:hidden">
+        <Link href="/dashboard" className={`flex flex-col items-center gap-1 py-2 text-[11px] ${under("/dashboard") ? "font-semibold text-sage-deep" : "text-muted"}`}><Home size={20} />Início</Link>
         {shortcut(first)}
-        <button className="mx-auto -mt-4 mb-2 grid size-14 place-items-center rounded-full bg-sage-deep text-white shadow-lg" aria-label="Adicionar" aria-expanded={sheet === "novo"} onClick={() => setSheet(sheet === "novo" ? null : "novo")}><Plus size={26} /></button>
+        <button className="tabbar-add btn-primary mx-auto grid place-items-center" aria-label="Adicionar" aria-expanded={sheet === "novo"} onClick={() => setSheet(sheet === "novo" ? null : "novo")}><Plus size={26} /></button>
         {shortcut(second)}
         <button className="flex flex-col items-center gap-1 py-2 text-[11px] text-muted" onClick={() => setSheet("menu")}><MoreHorizontal size={20} />Mais</button>
       </nav>

@@ -1,5 +1,5 @@
 import { boolean, customType, date, index, integer, jsonb, pgTable, real, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
-import type { COMMON_THEMES, FEMALE_THEMES, MALE_THEMES } from "../lib/format";
+import type { COMMON_THEMES, FEMALE_THEMES, LOOKS, MALE_THEMES } from "../lib/format";
 
 const bytea = customType<{ data: Buffer }>({
   dataType: () => "bytea",
@@ -110,6 +110,7 @@ export const auditLogs = pgTable("audit_logs", {
 
 export type Settings = {
   theme?: (typeof FEMALE_THEMES | typeof MALE_THEMES | typeof COMMON_THEMES)[number];
+  look?: (typeof LOOKS)[number];
   dateFormat?: "longo" | "curto" | "iso";
   weightUnit?: "kg" | "lb";
   temperatureUnit?: "C" | "F";

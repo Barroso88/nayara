@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Search, Check, AlertCircle, ScanFace } from "lucide-react";
 import { startAuthentication, startRegistration } from "@simplewebauthn/browser";
-import { passkeyLoginAction, passkeyLoginOptionsAction, passkeyRegisterAction, passkeyRegisterOptionsAction, searchAction, themeAction, type Hit, type Result } from "@/app/actions";
+import { passkeyLoginAction, passkeyLoginOptionsAction, passkeyRegisterAction, passkeyRegisterOptionsAction, lookAction, searchAction, themeAction, type Hit, type Result } from "@/app/actions";
 
 export function toast(r: Result) {
   window.dispatchEvent(new CustomEvent("app-toast", { detail: r }));
@@ -299,6 +299,54 @@ const THEMES = [
   ["grafite", "Grafite", "#f3f4f5", "#414b57"], ["noite", "Noite", "#111826", "#8fb0e4"],
 ] as const;
 
+/** value, name, what it is like, and the page, card, title and button colours of its miniature: female first, then male */
+const LOOK_CARDS = [
+  ["suave", "Suave", "Suave", "Leve e familiar", ["#fbf4ee", "#fff", "#2f2a26", "#5b7050"], ["#f2f6fc", "#fff", "#2f2a26", "#35609c"]],
+  ["ouro", "Fio de Ouro", "Linha Fina", "Claro, com linhas finas", ["#fbf4ee", "#fffbf7", "#8f5d17", "#495a40"], ["#f2f6fc", "#fbfdff", "#2f558c", "#2d5080"]],
+  ["jardim", "Jardim à Noite", "Montanha à Noite", "Escuro e luxuoso", ["#0c1f1a", "#1b3f36", "#ecd3a0", "#d9b169"], ["#0b1422", "#1c2f4f", "#d3dff0", "#a9c0e2"]],
+  ["perola", "Pérola", "Pérola", "Luminoso e moderno", ["linear-gradient(140deg,#dcd3fb,#ffd3dc,#ffe1cf)", "#fff", "#33202f", "#7d2f5c"], ["linear-gradient(140deg,#d6daf8,#c9e2fb,#cdeeed)", "#fff", "#1c2838", "#1f5480"]],
+  ["onix", "Ónix", "Ónix", "Laca preta e metal", ["#0b090a", "#2b2020", "#f1cdb9", "#d9a28a"], ["#0a0a0b", "#24211c", "#e8cd9f", "#bf9860"]],
+  ["seda", "Seda", "Platina", "Cetim com brilho", ["linear-gradient(140deg,#f6d9d0,#f7efe4,#ffe9c9)", "#fffaf3", "#7a5420", "linear-gradient(135deg,#f3dcae,#c79a55)"], ["linear-gradient(140deg,#cfd8e3,#fff,#dfe3e8)", "#fbfcfd", "#33465a", "linear-gradient(135deg,#dfe6ed,#a5b3c2)"]],
+  ["revista", "Revista", "Revista", "Preto e branco, títulos enormes", ["#fff", "#efefec", "#c8321f", "#111"], ["#fff", "#efefec", "#1f3fd0", "#111"]],
+  ["mosaico", "Mosaico", "Mosaico", "Blocos de cor viva", ["#fff3ee", "#ffc64d", "#cf4028", "#2f47c9"], ["#eef4f6", "#ffb765", "#14375e", "#12636b"]],
+] as const;
+
+/** The overall style: like the colours, it changes on the tap itself. */
+export function LookPicker({ value, male }: { value: string; male: boolean }) {
+  const [look, setLook] = useState(value);
+  const [, start] = useTransition();
+  const done = useResult();
+  const pick = (next: string) => {
+    setLook(next);
+    document.documentElement.dataset.look = next;
+    start(async () => done(await lookAction(next)));
+  };
+  return (
+    <fieldset className="mb-4">
+      <legend className="label">Estilo da app (muda ao tocar)</legend>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {LOOK_CARDS.map(([key, her, his, about, forHer, forHim]) => {
+          const [page, card, title, button] = male ? forHim : forHer;
+          return (
+            <label key={key} className={`cursor-pointer rounded-2xl border p-2 text-center text-xs has-[:focus-visible]:outline-2 ${look === key ? "border-sage-deep ring-1 ring-sage-deep" : "border-line"}`}>
+              <input type="radio" name="look" value={key} checked={look === key} onChange={() => pick(key)} className="sr-only" />
+              <span aria-hidden className="mb-2 block space-y-1.5 rounded-xl border border-line p-2.5" style={{ background: page }}>
+                <span className="block h-2 w-3/5 rounded-full" style={{ background: title }} />
+                <span className="grid grid-cols-2 gap-1.5">
+                  <span className="h-6 rounded-md" style={{ background: card }} /><span className="h-6 rounded-md" style={{ background: ["perola", "mosaico", "seda"].includes(key) ? button : card }} />
+                </span>
+                <span className="mx-auto block h-2.5 w-3/5 rounded-full" style={{ background: button }} />
+              </span>
+              <strong className="block text-sm font-semibold">{male ? his : her}</strong>
+              <span className="text-muted">{about}</span>
+            </label>
+          );
+        })}
+      </div>
+    </fieldset>
+  );
+}
+
 /** Theme swatches: the colour changes on the tap itself. */
 export function ThemePicker({ value, offered }: { value: string; offered: readonly string[] }) {
   const [theme, setTheme] = useState(value);
@@ -310,7 +358,7 @@ export function ThemePicker({ value, offered }: { value: string; offered: readon
     start(async () => done(await themeAction(next)));
   };
   return (
-    <fieldset className="col-span-full">
+    <fieldset className="theme-picker col-span-full">
       <legend className="label">Tema (muda ao tocar)</legend>
       <div className="grid grid-cols-4 gap-2">
         {THEMES.filter(([key]) => offered.includes(key)).map(([key, label, bg, accent]) => (

@@ -58,7 +58,7 @@ export function Blossom({ className = "" }: { className?: string }) {
       </defs>
       <g fill="none" stroke="#8a6a55" strokeLinecap="round">
         <path d="M322 160C260 138 232 112 188 102S110 92 72 66" strokeWidth="5" />
-        <path d="M230 118c4-30 24-58 60-78M160 98c-6-22-2-42 14-58" strokeWidth="3" />
+        <path d="M230 118c4-30 24-58 60-78M160 98c-6-22-2-42 14-58" strokeWidth="2" />
       </g>
       <g fill="#9bab85">
         <path d="M205 108c10 24 34 30 52 26-10-22-30-30-52-26ZM120 87c-6 20-24 28-40 27 6-19 22-28 40-27ZM272 58c22-6 36 4 44 16-18 8-36 2-44-16Z" />
@@ -88,7 +88,7 @@ const TINTS = {
 export type Tint = keyof typeof TINTS;
 
 export function Bubble({ tint = "sage", children, className = "size-10" }: { tint?: Tint; children: React.ReactNode; className?: string }) {
-  return <span aria-hidden className={`grid shrink-0 place-items-center rounded-full ${TINTS[tint]} ${className}`}>{children}</span>;
+  return <span aria-hidden className={`grid shrink-0 place-items-center rounded-full bubble ${TINTS[tint]} ${className}`}>{children}</span>;
 }
 
 export function Sparkline({ values, color = "var(--sage)", className = "h-9 w-24" }: { values: number[]; color?: string; className?: string }) {
@@ -97,6 +97,7 @@ export function Sparkline({ values, color = "var(--sage)", className = "h-9 w-24
   const points = values.map((v, i) => `${(i / (values.length - 1)) * 96 + 2},${33 - ((v - min) / span) * 30}`).join(" ");
   return (
     <svg viewBox="0 0 100 36" preserveAspectRatio="none" className={className} aria-hidden>
+      <polygon points={`2,36 ${points} 98,36`} fill={color} opacity="0.1" />
       <polyline points={points} fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
     </svg>
   );
@@ -107,8 +108,8 @@ export function Ring({ ratio, color, children }: { ratio: number; color: string;
   return (
     <span aria-hidden className="relative grid size-14 place-items-center">
       <svg viewBox="0 0 56 56" className="absolute inset-0 -rotate-90">
-        <circle cx="28" cy="28" r="24" fill="none" stroke="var(--line)" strokeWidth="4" />
-        <circle cx="28" cy="28" r="24" fill="none" stroke={color} strokeWidth="4" strokeLinecap="round" strokeDasharray={`${Math.max(0, Math.min(1, ratio)) * c} ${c}`} />
+        <circle cx="28" cy="28" r="24" fill="none" stroke="var(--line)" className="ring-line" />
+        <circle cx="28" cy="28" r="24" fill="none" stroke={color} className="ring-line" strokeLinecap="round" strokeDasharray={`${Math.max(0, Math.min(1, ratio)) * c} ${c}`} />
       </svg>
       <span style={{ color }}>{children}</span>
     </span>

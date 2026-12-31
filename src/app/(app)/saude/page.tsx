@@ -31,7 +31,7 @@ export default async function Health({ searchParams }: { searchParams: Promise<{
   ]);
   const measures = mine("medidas", await listRecords(db, user.id, "medidas")).sort((a, b) => a.measuredAt.localeCompare(b.measuredAt));
   const now = today();
-  const cycleLink = profile.sex !== "masculino" && <Link href="/ciclo" className="card cycle-hero mb-3 flex items-center justify-between gap-3 !py-3 text-sm"><span><strong className="block">Ciclo &amp; Saúde Feminina</strong><span className="text-muted">{settings.cycleEnabled ? "Calendário, sintomas e registos ginecológicos" : "Opcional: ativa quando quiseres"}</span></span><span aria-hidden>→</span></Link>;
+  const cycleLink = profile.sex !== "masculino" && <Link href="/ciclo" className="card cycle-hero mb-3 flex items-center justify-between gap-3 !py-3 text-sm"><span><strong className="block font-serif text-xl font-normal">Ciclo &amp; Saúde Feminina</strong><span className="text-muted">{settings.cycleEnabled ? "Calendário, sintomas e registos ginecológicos" : "Opcional: ativa quando quiseres"}</span></span><span aria-hidden>→</span></Link>;
   const timeline = [
     ...conditions.map((c) => ({ date: c.date, type: c.kind, title: c.name, href: `/condicoes/${c.id}` })),
     ...appointments.filter((a) => a.date <= now && a.status !== "cancelado").map((a) => ({ date: a.date, type: "Consulta", title: a.specialty, href: `/consultas/${a.id}` })),
@@ -50,10 +50,10 @@ export default async function Health({ searchParams }: { searchParams: Promise<{
     <Link href={href} className="card flex items-start gap-3 !p-4 hover:!border-sage">
       <Bubble tint={tint}>{icon}</Bubble>
       <span className="min-w-0 flex-1">
-        <span className="block text-xs font-semibold">{label}</span>
-        <span className="block text-xl font-bold">{value}</span>
+        <span className="block text-xs text-muted">{label}</span>
+        <span className="stat-value block font-serif">{value}</span>
         <span className="block text-xs text-muted">{detail}</span>
-        <Sparkline values={values.slice(-12)} color={color} className="mt-1 h-6 w-full" />
+        <Sparkline values={values.slice(-12)} color={color} className="mt-2 h-9 w-full" />
       </span>
     </Link>
   );
@@ -73,10 +73,10 @@ export default async function Health({ searchParams }: { searchParams: Promise<{
         <Card title="Evolução do Peso" className="lg:col-span-2">
           <TrendChart data={weights.map((m) => ({ at: m.measuredAt, v: Math.round(unit.to(m.value) * 10) / 10 }))} series={[{ key: "v", label: "Peso", color: "var(--sage-deep)" }]} unit={unit.unit} initial={1} />
         </Card>
-        <Card title="Tensão Arterial" href="/medicoes?ind=tensao" linkLabel="Ver →">
+        <Card title="Tensão Arterial" href="/medicoes?ind=tensao" linkLabel="Ver">
           {pressure.length ? (
             <>
-              <p className="text-2xl font-bold">{fmtMeasure(pressure.at(-1)!, settings)}</p>
+              <p className="font-serif text-4xl tracking-tight">{fmtMeasure(pressure.at(-1)!, settings)}</p>
               <p className="text-xs text-muted">{date(pressure.at(-1)!.measuredAt.slice(0, 10))}</p>
               <Sparkline values={pressure.slice(-12).map((m) => m.value)} className="mt-4 h-24 w-full" />
             </>

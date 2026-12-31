@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight, Download } from "lucide-react";
 import { Card, Empty, NewButton, PageHeader, Row } from "@/components/ui";
 import { analyze, cycleData, dayMarks } from "@/lib/cycle";
 import { CATEGORY_COLOR, conflicts, occKey, occurrences, type Occurrence } from "@/lib/agenda";
-import { addDays, addMonths, fmtDate, fmtLongDay, parseDay, today } from "@/lib/format";
+import { addDays, addMonths, fmtDate, fmtLongDay, parseDay, today, daysBetween } from "@/lib/format";
 import { listRecords } from "@/lib/records";
 import { EVENT_CATEGORIES } from "@/lib/resources";
 import { requireUser } from "@/lib/session";
@@ -82,8 +82,9 @@ export default async function Agenda({ searchParams }: {
   return (
     <>
       <div className="rise mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl sm:text-3xl">Agenda</h1>
-        <nav aria-label="Vista" className="seg">
+        <h1 className="page-title">Agenda</h1>
+        <NewButton href={`/eventos/novo?date=${vista === "lista" ? now : date}`} label="Novo evento" />
+        <nav aria-label="Vista" className="seg max-sm:order-3 max-sm:grid max-sm:w-full max-sm:grid-cols-4 max-sm:text-center">
           {Object.entries(VIEWS).map(([key, label]) => <Link key={key} href={url({ vista: key })} aria-current={vista === key ? "page" : undefined}>{label}</Link>)}
         </nav>
       </div>
@@ -95,9 +96,8 @@ export default async function Agenda({ searchParams }: {
             <Link href={url({ data: step(1) })} className="btn btn-sm !px-2" aria-label="Seguinte"><ChevronRight size={16} /></Link>
           </>
         ) : <Link href={url(past ? {} : { passados: "1" })} className="btn btn-sm">{past ? "Ver próximos" : "Ver histórico"}</Link>}
-        <h2 className="text-base font-semibold first-letter:uppercase sm:text-lg">{heading}</h2>
+        <h2 className="text-xl first-letter:uppercase max-sm:-order-1 max-sm:mr-auto">{heading}</h2>
         {vista !== "lista" && date !== now && <Link href={url({ data: now })} className="btn btn-sm">Hoje</Link>}
-        <span className="ml-auto"><NewButton href={`/eventos/novo?date=${vista === "lista" ? now : date}`} label="Novo Evento" /></span>
       </div>
 
       {vista === "mes" && (
@@ -134,8 +134,8 @@ export default async function Agenda({ searchParams }: {
           {items.length === 0 ? <Empty text="Sem eventos para mostrar." href={`/eventos/novo?date=${date}`} label="Novo evento" />
             : vista === "dia" ? <ul>{items.map(row)}</ul>
               : [...new Set(items.map((o) => o.date))].map((d) => (
-                <div key={d} className="mb-3">
-                  <p className="text-xs font-semibold text-sage-deep first-letter:uppercase">{fmtLongDay(d)} <span className="font-normal text-muted">{fmtDate(d, settings.dateFormat)}</span></p>
+                <div key={d} className="mb-6 last:mb-0">
+                  <p className="day-head font-serif first-letter:uppercase">{d === now ? "Hoje" : fmtLongDay(d)}{Math.abs(daysBetween(now, d)) > 300 && <span className="font-sans text-xs font-normal text-muted"> {d.slice(0, 4)}</span>}</p>
                   <ul>{on(d).map(row)}</ul>
                 </div>
               ))}
@@ -149,7 +149,7 @@ export default async function Agenda({ searchParams }: {
               <span className="w-24 shrink-0 text-sm font-bold">{agendaNext.date === now ? "Hoje" : fmtDate(agendaNext.date, "curto").slice(0, 5)}<span className="block text-xs font-medium text-muted">{agendaNext.start ?? "Todo o dia"}</span></span>
               <span aria-hidden className="size-3 shrink-0 rounded-full" style={{ background: CATEGORY_COLOR[agendaNext.category] }} />
               <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{agendaNext.title}</span><span className="block truncate text-xs text-muted">{agendaNext.location ?? agendaNext.category}</span></span>
-              <Link href={`/${agendaNext.source}/${agendaNext.id}`} className="btn btn-sm shrink-0">Ver detalhes →</Link>
+              <Link href={`/${agendaNext.source}/${agendaNext.id}`} className="btn btn-sm shrink-0">Ver detalhes</Link>
             </>
           ) : <p className="text-sm text-muted">Sem próximos eventos neste período.</p>}
         </div>

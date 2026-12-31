@@ -13,7 +13,7 @@ import { importData } from "@/lib/backup";
 import { pushEndpoint, pushNow, sendTo } from "@/lib/push";
 import { loadDemo, removeDemo } from "@/lib/demo";
 import { cycleData, deleteAllCycleData, deleteEntry, saveDay, savePeriod } from "@/lib/cycle";
-import { APP_NAME, addDays, COMMON_THEMES, FEMALE_THEMES, fmtDate, MALE_THEMES, today, firstName } from "@/lib/format";
+import { APP_NAME, addDays, COMMON_THEMES, FEMALE_THEMES, fmtDate, LOOKS, MALE_THEMES, today, firstName } from "@/lib/format";
 import * as passkey from "@/lib/passkeys";
 import type { AuthenticationResponseJSON, RegistrationResponseJSON } from "@simplewebauthn/server";
 import { parseBulletin, pdfLines, type BulletinDose } from "@/lib/bulletin";
@@ -513,6 +513,16 @@ export async function themeAction(value: string): Promise<Result> {
     await patchSettings({ theme });
     await rememberTheme(theme);
     return { message: "Tema alterado" };
+  });
+}
+
+/** The overall style, also saved on the tap itself. */
+export async function lookAction(value: string): Promise<Result> {
+  return run(async () => {
+    const look = z.enum(LOOKS).parse(value);
+    await patchSettings({ look });
+    (await cookies()).set("visual", look, { sameSite: "lax", path: "/", maxAge: 31536000 });
+    return { message: "Estilo alterado" };
   });
 }
 

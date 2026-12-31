@@ -2,14 +2,14 @@ import Link from "next/link";
 import { desc, eq } from "drizzle-orm";
 import { ArrowDown, ArrowUp, Download, Eye, EyeOff } from "lucide-react";
 import { credentialsAction, deleteAccountAction, demoAction, memberAction, navAction, removeMemberAction, passkeyRemoveAction, profileAction, restoreAction, revokeSessionAction, settingsAction, shortcutsAction } from "@/app/actions";
-import { ActionButton, ActionForm, PasskeyActivate, ThemePicker } from "@/components/client";
+import { ActionButton, ActionForm, PasskeyActivate, LookPicker, ThemePicker } from "@/components/client";
 import { Card, PageHeader } from "@/components/ui";
 import { family, ROLES } from "@/lib/family";
 import { ALWAYS, arrange, shortcuts } from "@/lib/nav";
 import { auditLogs, passkeys, sessions } from "@/db/schema";
 import { PushSettings } from "@/components/push";
 import { vapidKeys } from "@/lib/push";
-import { COMMON_THEMES, FEMALE_THEMES, MALE_THEMES } from "@/lib/format";
+import { COMMON_THEMES, FEMALE_THEMES, LOOKS, MALE_THEMES } from "@/lib/format";
 import { REMINDER_TYPES } from "@/lib/reminders";
 import { requireUser } from "@/lib/session";
 
@@ -101,6 +101,7 @@ export default async function SettingsPage() {
         </Card>
 
         <Card title="Preferências">
+          <LookPicker value={settings.look ?? LOOKS[0]} male={profile.sex === "masculino"} />
           <ActionForm action={settingsAction} className="grid gap-3 sm:grid-cols-2">
             <ThemePicker key={settings.theme} value={settings.theme ?? "claro"} offered={offeredThemes} />
             {choose("dateFormat", "Formato de data", settings.dateFormat ?? "longo", [["longo", "27 dez. 2026"], ["curto", "27/12/2026"], ["iso", "2026-12-27"]])}

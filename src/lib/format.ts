@@ -3,6 +3,8 @@ import type { Settings } from "@/db/schema";
 /** Shown before anyone is signed in; inside the app the person's own name is the brand. */
 export const MALE_THEMES = ["azul", "marinho", "petroleo", "grafite", "noite"] as const;
 export const FEMALE_THEMES = ["claro", "rosa", "verde", "bege", "amarelo"] as const;
+/** The overall style of the app; the first is the one new accounts start with. */
+export const LOOKS = ["suave", "ouro", "jardim", "perola", "revista", "mosaico", "onix", "seda"] as const;
 /** Themes that suit anyone and are always offered. */
 export const COMMON_THEMES = ["escuro", "sistema"] as const;
 

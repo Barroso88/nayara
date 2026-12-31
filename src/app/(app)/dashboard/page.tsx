@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { eq } from "drizzle-orm";
-import { ArrowDown, ArrowRight, ArrowUp, CalendarDays, Droplet, Dumbbell, Eye, EyeOff, FileText, Footprints, Heart, Lightbulb, Moon, Pill, SlidersHorizontal, Smile, Stethoscope, Syringe, TestTube } from "lucide-react";
+import { ArrowDown, ArrowUp, CalendarDays, ChevronRight, Droplet, Dumbbell, Eye, EyeOff, FileText, Footprints, Heart, Lightbulb, Moon, Pill, SlidersHorizontal, Smile, Stethoscope, Syringe, TestTube } from "lucide-react";
 import { demoAction, widgetsAction } from "@/app/actions";
 import { ActionButton } from "@/components/client";
 import { Blossom, Bubble, Leaves, Range, Ring, Sparkline, type Tint } from "@/components/art";
@@ -60,13 +60,12 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     o.source === "exames" ? ["rose", <TestTube key="i" size={18} />] : o.source === "consultas" ? ["blue", <Stethoscope key="i" size={18} />]
       : o.category === "Tratamento" || o.category === "Pessoal" ? ["gold", <Dumbbell key="i" size={18} />] : ["sage", <CalendarDays key="i" size={18} />];
   const when = (d: string) => (d === now ? "Hoje" : daysBetween(now, d) === 1 ? "Amanhã" : fmtLongDay(d));
-  const more = (label: string) => <span className="mt-auto flex items-center gap-1 pt-2 text-xs font-semibold">{label} <ArrowRight size={13} /></span>;
   const stat = (href: string, tint: Tint, icon: React.ReactNode, title: string, value: React.ReactNode, detail: React.ReactNode, link: string, extra?: React.ReactNode) => (
-    <Link href={href} className="card relative flex min-h-36 flex-col !p-4 hover:!border-sage">
-      <span className="mb-3 flex items-center gap-2"><Bubble tint={tint} className="size-9">{icon}</Bubble><span className="text-sm font-semibold leading-tight">{title}</span></span>
-      <span className="truncate text-xl font-bold sm:text-2xl">{value}</span>
+    <Link href={href} aria-label={`${title}: ${link}`} className="stat flex min-w-0 flex-col">
+      <span className="mb-5 flex items-center justify-between"><Bubble tint={tint} className="size-9">{icon}</Bubble>{extra ?? <ChevronRight size={17} className="mt-0.5 text-muted" />}</span>
+      <span className="truncate text-xs text-muted">{title}</span>
+      <span className="stat-value truncate font-serif">{value}</span>
       <span className="truncate text-xs text-muted">{detail}</span>
-      {extra}{more(link)}
     </Link>
   );
   const weights = measures.filter((m) => m.kind === "peso").sort((a, b) => a.measuredAt.localeCompare(b.measuredAt));
@@ -84,8 +83,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const ring = (label: string, value: string, ratio: number, color: string, icon: React.ReactNode) => (
     <div className="flex flex-col items-center gap-1 text-center">
       <Ring ratio={ratio} color={color}>{icon}</Ring>
-      <span className="text-sm font-bold">{value}</span>
-      <span className="text-[11px] text-muted">{label}</span>
+      <span className="mt-1 whitespace-nowrap font-serif text-[1.05rem]">{value}</span>
+      <span className="text-xs text-muted">{label}</span>
     </div>
   );
   const alertLook: Record<string, [Tint, React.ReactNode]> = {
@@ -99,17 +98,17 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
   const body: Record<Id, React.ReactNode> = {
     saude: (
-      <div className="rise grid grid-cols-2 gap-3 xl:grid-cols-4">
-        {stat("/agenda?vista=dia", "sage", <CalendarDays size={18} />, "Agenda de hoje", <>{todays.length} <span className="text-sm font-medium">{todays.length === 1 ? "evento" : "eventos"}</span></>, todays[0]?.title ?? "Dia livre", "Ver agenda")}
+      <div className="stats rise grid grid-cols-2 xl:grid-cols-4">
+        {stat("/agenda?vista=dia", "sage", <CalendarDays size={18} />, "Agenda de hoje", <>{todays.length} <span className="text-lg">{todays.length === 1 ? "evento" : "eventos"}</span></>, todays[0]?.title ?? "Dia livre", "Ver agenda")}
         {stat("/medicoes?ind=peso", "rose", <Heart size={18} />, "Último peso", weight ? fmtMeasure(weight, settings) : "—",
           delta ? `${delta < 0 ? "↓" : "↑"} ${fmtNumber(Math.abs(delta))} ${unit.unit}` : weight ? date(weight.measuredAt) : "Sem registos", "Ver evolução",
-          <Sparkline values={weights.slice(-10).map((w) => w.value)} className="absolute bottom-9 right-3 h-8 w-20" />)}
+          <Sparkline values={weights.slice(-10).map((w) => w.value)} className="h-9 w-16" />)}
         {stat(appointment ? `/consultas/${appointment.id}` : "/consultas", "blue", <Stethoscope size={18} />, "Próxima consulta", appointment ? date(appointment.date) : "—", appointment?.title ?? "Nada marcado", "Ver detalhes")}
         {stat("/vacinacao", "blue", <Syringe size={18} />, "Próxima vacina", vaccine ? date(vaccine.nextDoseDate!) : "—", vaccine?.name ?? "Sem doses previstas", "Ver calendário")}
       </div>
     ),
     ciclo: period && (
-      <Card title={WIDGETS.ciclo} href="/ciclo" linkLabel="Abrir →" className="cycle-hero">
+      <Card title={WIDGETS.ciclo} href="/ciclo" linkLabel="Abrir" className="cycle-hero">
         <dl className="grid grid-cols-2 gap-3 text-sm lg:grid-cols-5">
           {([
             ["Dia do ciclo", period.day ?? "—"],
@@ -117,37 +116,38 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             ["Próximo período (estimativa)", period.expected ? date(period.expected) : "—"],
             ["Sintomas recentes", symptoms.slice(0, 3).join(", ") || "—"],
             ["Próxima consulta", gynaecology ? date(gynaecology.date) : "—"],
-          ] as const).map(([label, value]) => <div key={label}><dt className="text-xs text-muted">{label}</dt><dd className="font-semibold first-letter:uppercase">{value}</dd></div>)}
+          ] as const).map(([label, value]) => <div key={label}><dt className="text-xs text-muted">{label}</dt><dd className="text-base font-medium first-letter:uppercase">{value}</dd></div>)}
         </dl>
         <Link href={`/ciclo?sep=registo&dia=${now}`} className="btn btn-sm mt-3">Registar hoje</Link>
       </Card>
     ),
     semana: (
-      <Card title={WIDGETS.semana} href="/agenda?vista=lista" linkLabel="Ver todos →" className="h-full">
+      <Card title={WIDGETS.semana} href="/agenda?vista=lista" linkLabel="Ver todos" className="h-full">
         {upcoming.length ? (
-          <ol className="ml-1 space-y-1 border-l-2 border-line">
-            {upcoming.map((o) => {
-              const [tint, icon] = look(o);
-              return (
-                <li key={occKey(o)} className="relative pl-4">
-                  <span aria-hidden className="absolute -left-[6px] top-5 size-2.5 rounded-full bg-blue-deep" />
-                  <Link href={`/${o.source}/${o.id}`} className="flex items-start gap-3 py-2 hover:text-sage-deep">
-                    <Bubble tint={tint}>{icon}</Bubble>
-                    <span className="min-w-0">
-                      <span className="block text-xs text-muted first-letter:uppercase">{when(o.date)}{o.start && `, ${o.start}`}</span>
-                      <span className="block truncate text-sm font-semibold">{o.title}</span>
-                      {o.location && <span className="block truncate text-xs text-muted">{o.location}</span>}
-                    </span>
-                  </Link>
-                </li>
-              );
-            })}
+          <ol className="divide-y divide-line">
+            {upcoming.map((o) => (
+              <li key={occKey(o)}>
+                <Link href={`/${o.source}/${o.id}`} className="flex items-center gap-4 py-3 hover:text-sage-deep">
+                  <span className="when-icon"><Bubble tint={look(o)[0]}>{look(o)[1]}</Bubble></span>
+                  <span className="when-day w-11 shrink-0 text-center">
+                    <span className="block font-serif text-[1.75rem] leading-none text-gold-deep">{Number(o.date.slice(8))}</span>
+                    <span className="mt-1 block text-xs text-muted">{new Date(`${o.date}T12:00`).toLocaleDateString("pt-PT", { month: "short" }).replace(".", "")}</span>
+                  </span>
+                  <span aria-hidden className="when-day h-10 w-px bg-gold/40" />
+                  <span className="min-w-0">
+                    <span className="block truncate text-base font-medium leading-snug">{o.title}</span>
+                    <span className="block truncate text-xs text-muted first-letter:uppercase">{[when(o.date).split(",")[0], o.start].filter(Boolean).join(", ")}</span>
+                    {o.location && <span className="block truncate text-xs text-muted">{o.location}</span>}
+                  </span>
+                </Link>
+              </li>
+            ))}
           </ol>
         ) : <Empty text="Sem eventos marcados." href="/eventos/novo" label="Novo evento" />}
       </Card>
     ),
     bemestar: (
-      <Card title={WIDGETS.bemestar} href="/bem-estar" linkLabel="Ver detalhes →" className="h-full">
+      <Card title={WIDGETS.bemestar} href="/bem-estar" linkLabel="Ver detalhes" className="h-full">
         <div className="grid grid-cols-4 gap-1">
           {ring("Sono", last?.sleepHours != null ? `${fmtNumber(last.sleepHours)} h` : "—", (last?.sleepHours ?? 0) / 8, "#4f7d76", <Moon size={18} />)}
           {ring("Atividade", `${move_.value} min`, move_.ratio, "#6f9355", <Footprints size={18} />)}
@@ -156,7 +156,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         </div>
         <Link href="/bem-estar" className="relative mt-4 flex items-center gap-3 overflow-hidden rounded-2xl bg-gold-soft p-3">
           <Lightbulb size={20} className="shrink-0 text-gold" />
-          <span className="relative z-10 text-xs"><strong className="block text-sm">Cada dia conta</strong>Regista como te sentes hoje.</span>
+          <span className="relative z-10 text-xs"><strong className="block font-serif text-lg font-normal leading-tight">Cada dia conta</strong>Regista como te sentes hoje.</span>
           <Leaves className="only-f absolute -bottom-1 right-0 h-16 text-sage opacity-70" />
           <Range className="only-m absolute bottom-0 right-0 h-14 w-28" />
         </Link>
@@ -164,13 +164,13 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     ),
     alertas: (
       <Card className="h-full">
-        <div className="mb-2 flex items-center justify-between gap-2">
-          <h2 className="text-base sm:text-lg">{WIDGETS.alertas}</h2>
-          {reminders.length > 0 && <Link href="/notificacoes" className="grid min-w-6 place-items-center rounded-full bg-rose-deep px-1.5 py-0.5 text-xs font-bold text-card">{reminders.length}</Link>}
+        <div className="card-head mb-2 flex items-center justify-between gap-2">
+          <h2 className="card-title">{WIDGETS.alertas}</h2>
+          {reminders.length > 0 && <Link href="/notificacoes" className="grid min-w-6 place-items-center rounded-full bg-rose-soft px-2 py-0.5 text-xs font-semibold text-rose-deep">{reminders.length}</Link>}
         </div>
         {reminders.length ? <ul>{reminders.slice(0, 3).map((r) => {
           const [tint, icon] = alertLook[r.type] ?? ["gold", <CalendarDays key="i" size={16} />];
-          return <Row key={r.key} href={r.href} title={r.title} detail={r.date < now ? `Desde ${date(r.date)}` : date(r.date)} lead={<Bubble tint={tint} className="size-9">{icon}</Bubble>} />;
+          return <Row key={r.key} href={r.href} title={r.title} detail={r.date < now ? <span className="font-medium text-danger">Desde {date(r.date)}</span> : r.date === now ? "Hoje" : date(r.date)} lead={<Bubble tint={tint} className="size-9">{icon}</Bubble>} />;
         })}</ul> : <Empty text="Sem alertas. Está tudo em dia." />}
       </Card>
     ),
@@ -183,7 +183,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       <Card title={WIDGETS.tarefas} href="/tarefas" className="h-full">
         {pending.length ? <ul>{pending.slice(0, 5).map((t) => (
           <Row key={t.id} href={`/tarefas/${t.id}`} title={t.title}
-            detail={t.dueDate ? (t.dueDate < now ? `Em atraso desde ${date(t.dueDate)}` : date(t.dueDate)) : "Sem data"}
+            detail={t.dueDate ? (t.dueDate < now ? <span className="font-medium text-danger">Em atraso desde {date(t.dueDate)}</span> : t.dueDate === now ? "Hoje" : date(t.dueDate)) : "Sem data"}
             aside={t.priority === "alta" ? <span className="chip !bg-rose-soft">alta</span> : null} />
         ))}</ul> : <Empty text="Nada pendente." href="/tarefas/novo" label="Nova tarefa" />}
       </Card>
@@ -205,14 +205,15 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
   return (
     <>
-      <section className="rise relative -mx-4 mb-4 overflow-hidden bg-gradient-to-r from-bg via-side to-rose-soft px-4 py-5 sm:mx-0 sm:rounded-3xl sm:px-6 sm:py-7">
-        <Range className="only-m pointer-events-none absolute inset-y-0 right-0 h-full w-1/2 sm:w-3/5" />
-        <Blossom className="only-f pointer-events-none absolute inset-y-0 right-0 h-full w-1/2 opacity-60 sm:w-3/5 sm:opacity-100" />
+      <section className="hero rise relative -mx-4 mb-4 overflow-hidden px-4 sm:mx-0 sm:rounded-3xl sm:px-6">
+        <Range className="hero-range only-m pointer-events-none absolute inset-y-0 right-0 h-full w-3/5" />
+        <Blossom className="hero-art only-f pointer-events-none absolute inset-y-0 right-0 h-full" />
         <p className="only-f pointer-events-none absolute left-[46%] top-1/2 hidden -translate-y-1/2 -rotate-6 text-center font-script text-2xl leading-tight xl:block">Pequenos cuidados,<br />grandes diferenças. ♡</p>
         <div className="relative">
-          <h1 className="text-2xl sm:text-3xl">{greeting}, {user.name.split(" ")[0]}! <span className="only-f" aria-hidden>🌸</span></h1>
-          <p className="mt-1 text-sm sm:text-lg">Vamos organizar o teu dia.</p>
-          <p className="mt-4 flex items-center gap-2 text-sm font-medium first-letter:uppercase"><CalendarDays size={17} /><span className="first-letter:uppercase">{fmtLongDay(now)} de {now.slice(0, 4)}</span></p>
+          <p className="text-sm text-muted first-letter:uppercase">{fmtLongDay(now)}</p>
+          <h1 className="hero-title">{greeting},<br className="sm:hidden" /> {user.name.split(" ")[0]}</h1>
+          <span aria-hidden className="hero-rule" />
+          <p className="mt-3 text-sm text-muted">Vamos organizar o teu dia.</p>
         </div>
       </section>
       {demo && (

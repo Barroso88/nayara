@@ -48,7 +48,7 @@ async function Medication({ db, userId, settings, rows }: Props) {
             <ol>{slots.map(({ m, time }) => {
               const log = logOf(m.id, time);
               return (
-                <li key={m.id + time} className="flex items-center gap-3 border-t border-line py-2">
+                <li key={m.id + time} className="flex items-center gap-3 border-t border-line py-2 first:border-0 first:pt-0">
                   <span aria-hidden className={`size-4 shrink-0 rounded-full border-2 ${log?.status === "tomada" ? "border-sage bg-sage" : log ? "border-rose bg-rose" : "border-muted"}`} />
                   <span className="w-12 shrink-0 text-sm font-semibold">{time}</span>
                   <span className="min-w-0 flex-1">
